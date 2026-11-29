@@ -33,6 +33,11 @@ public class KeyboardEventArgs : ButtonEventArgs
     /// </summary>
     public Key Key { get; internal set; } = default;
 
+    /// <summary>
+    /// Gets the modifier keys that were down when the key was pressed or released.
+    /// </summary>
+    public ModifierKeys Modifiers { get; internal set; } = ModifierKeys.None;
+
     /// <inheritdoc/>
     public override string ToString()
     {
@@ -50,6 +55,11 @@ public class MouseButtonEventArgs : ButtonEventArgs
     /// </summary>
     public MouseButton Button { get; internal set; } = default;
 
+    /// <summary>
+    /// Gets the modifier keys that were down when the mouse button was pressed or released.
+    /// </summary>
+    public ModifierKeys Modifiers { get; internal set; } = ModifierKeys.None;
+
     /// <inheritdoc/>
     public override string ToString()
     {
@@ -66,6 +76,11 @@ public class MouseWheelEventArgs : InputEventArgs
     /// Gets the delta of the mouse wheel scroll. This indicates the amount and direction the wheel was scrolled.
     /// </summary>
     public float WheelDelta { get; internal set; } = 0f;
+
+    /// <summary>
+    /// Gets the modifier keys that were down when the mouse wheel was scrolled.
+    /// </summary>
+    public ModifierKeys Modifiers { get; internal set; } = ModifierKeys.None;
 }
 
 /// <summary>

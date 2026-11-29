@@ -337,6 +337,39 @@ public class InputManager : IDisposable
     }
 
     /// <summary>
+    /// Gets the modifier keys that are currently held down.
+    /// </summary>
+    public ModifierKeys Modifiers
+    {
+        get
+        {
+            var modifiers = ModifierKeys.None;
+
+            if (this.IsKeyDown(Key.AltLeft) || this.IsKeyDown(Key.AltRight))
+            {
+                modifiers |= ModifierKeys.Alt;
+            }
+
+            if (this.IsKeyDown(Key.ControlLeft) || this.IsKeyDown(Key.ControlRight))
+            {
+                modifiers |= ModifierKeys.Control;
+            }
+
+            if (this.IsKeyDown(Key.ShiftLeft) || this.IsKeyDown(Key.ShiftRight))
+            {
+                modifiers |= ModifierKeys.Shift;
+            }
+
+            if (this.IsKeyDown(Key.WinLeft) || this.IsKeyDown(Key.WinRight))
+            {
+                modifiers |= ModifierKeys.Gui;
+            }
+
+            return modifiers;
+        }
+    }
+
+    /// <summary>
     /// Gets a value indicating whether the specified key is currently held down.
     /// </summary>
     /// <param name="key">The key to check.</param>
@@ -500,6 +533,7 @@ public class InputManager : IDisposable
     {
         this._keyboardEventArgs.Key = key;
         this._keyboardEventArgs.IsDown = true;
+        this._keyboardEventArgs.Modifiers = this.Modifiers;
         this._keyboardEventArgs.Handled = false;
         this.InputReceived?.Invoke(this, this._keyboardEventArgs);
         this.KeyPressed?.Invoke(this, this._keyboardEventArgs);
@@ -513,6 +547,7 @@ public class InputManager : IDisposable
     {
         this._keyboardEventArgs.Key = key;
         this._keyboardEventArgs.IsDown = false;
+        this._keyboardEventArgs.Modifiers = this.Modifiers;
         this._keyboardEventArgs.Handled = false;
         this.InputReceived?.Invoke(this, this._keyboardEventArgs);
         this.KeyReleased?.Invoke(this, this._keyboardEventArgs);
@@ -526,6 +561,7 @@ public class InputManager : IDisposable
     {
         this._mouseButtonEventArgs.Button = button;
         this._mouseButtonEventArgs.IsDown = true;
+        this._mouseButtonEventArgs.Modifiers = this.Modifiers;
         this._mouseButtonEventArgs.Handled = false;
         this.InputReceived?.Invoke(this, this._mouseButtonEventArgs);
         this.MouseButtonPressed?.Invoke(this, this._mouseButtonEventArgs);
@@ -539,6 +575,7 @@ public class InputManager : IDisposable
     {
         this._mouseButtonEventArgs.Button = button;
         this._mouseButtonEventArgs.IsDown = false;
+        this._mouseButtonEventArgs.Modifiers = this.Modifiers;
         this._mouseButtonEventArgs.Handled = false;
         this.InputReceived?.Invoke(this, this._mouseButtonEventArgs);
         this.MouseButtonReleased?.Invoke(this, this._mouseButtonEventArgs);
@@ -561,6 +598,7 @@ public class InputManager : IDisposable
     protected void OnMouseWheelScrolled(float delta)
     {
         this._mouseWheelEventArgs.WheelDelta = delta;
+        this._mouseWheelEventArgs.Modifiers = this.Modifiers;
         this._mouseWheelEventArgs.Handled = false;
         this.InputReceived?.Invoke(this, this._mouseWheelEventArgs);
         this.MouseWheelScrolled?.Invoke(this, this._mouseWheelEventArgs);
