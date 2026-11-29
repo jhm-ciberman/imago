@@ -19,7 +19,7 @@ namespace Imago.Graphics3D.SceneGraph;
 /// Represents a 3D scene containing a scene graph, camera, and environment.
 /// </summary>
 [ContentProperty(nameof(Root))]
-public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IDisposable
+public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IInputStateReader, IDisposable
 {
     /// <inheritdoc />
     public int ZOrder { get; init; } = 0;
@@ -298,6 +298,12 @@ public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IDispo
         this._inputHandlers.HandleInput(e);
     }
 
+    /// <inheritdoc />
+    public void ReadInputState(InputManager input)
+    {
+        this._inputHandlers.ReadInputState(input);
+    }
+
     /// <summary>
     /// Updates the scene state.
     /// </summary>
@@ -399,11 +405,17 @@ public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IDispo
         if (node is IInputBindingsOwner owner)
         {
             this._inputHandlers.Add(owner.Input);
+            this._inputHandlers.AddStateReader(owner.Input);
         }
 
         if (node is IInputHandler handler)
         {
             this._inputHandlers.Add(handler);
+        }
+
+        if (node is IInputStateReader reader)
+        {
+            this._inputHandlers.AddStateReader(reader);
         }
     }
 
@@ -416,11 +428,17 @@ public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IDispo
         if (node is IInputBindingsOwner owner)
         {
             this._inputHandlers.Remove(owner.Input);
+            this._inputHandlers.RemoveStateReader(owner.Input);
         }
 
         if (node is IInputHandler handler)
         {
             this._inputHandlers.Remove(handler);
+        }
+
+        if (node is IInputStateReader reader)
+        {
+            this._inputHandlers.RemoveStateReader(reader);
         }
     }
 

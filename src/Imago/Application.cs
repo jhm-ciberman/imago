@@ -254,6 +254,7 @@ public class Application : IDisposable
         using (metrics.UpdateTime.StartTimer())
         {
             this.Input.UpdateState();
+            this.Stage.ReadInputState(this.Input);
             this.Renderer.Update(deltaTime);
 
             using (metrics.GameUpdateTime.StartTimer())

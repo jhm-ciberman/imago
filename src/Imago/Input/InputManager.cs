@@ -323,6 +323,11 @@ public class InputManager : IDisposable
     public Vector2 MouseDelta => UseVirtualInput ? Vector2.Zero : this._window.MouseDelta;
 
     /// <summary>
+    /// Gets a value indicating whether relative mouse mode is enabled.
+    /// </summary>
+    public bool IsRelativeMouseMode => this._relativeMouseMode;
+
+    /// <summary>
     /// Enables or disables relative mouse mode. When enabled, the cursor is hidden and confined to the window,
     /// and only movement deltas are reported. The mode is automatically released when the window loses focus.
     /// </summary>
@@ -450,10 +455,10 @@ public class InputManager : IDisposable
     }
 
     /// <summary>
-    /// Gets the direction that is currently held on the specified axis.
+    /// Gets the current value of the specified axis.
     /// </summary>
     /// <param name="axis">The axis to read.</param>
-    /// <returns>A vector of length 1, or zero if no direction is held. Up is negative Y and right is positive X.</returns>
+    /// <returns>Keys give a vector of length 1, or zero if no direction is held. Mouse movement is added to it. Up is negative Y and right is positive X.</returns>
     public Vector2 ReadAxis(InputAxis2D axis)
     {
         return axis.Read(this);

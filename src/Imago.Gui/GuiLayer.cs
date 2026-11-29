@@ -13,7 +13,7 @@ namespace Imago.Gui;
 /// Represents the root of a 2D user interface, managing the layout, rendering, and input for a tree of <see cref="Control"/> objects.
 /// </summary>
 [ContentProperty(nameof(Content))]
-public class GuiLayer : IRenderLayer, IOffscreenLayer, IInputHandler
+public class GuiLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IInputStateReader
 {
     /// <inheritdoc />
     public int ZOrder { get; init; } = 100;
@@ -235,11 +235,12 @@ public class GuiLayer : IRenderLayer, IOffscreenLayer, IInputHandler
         {
             HandleMouseInput(control, e);
         }
+    }
 
-        if (isMouseEvent && this.BlocksInputBelow)
-        {
-            e.Handled = true;
-        }
+    /// <inheritdoc />
+    public void ReadInputState(InputManager input)
+    {
+        this._inputHandlers.ReadInputState(input);
     }
 
     private static void HandleMouseInput(Control control, InputEventArgs e)
@@ -270,11 +271,17 @@ public class GuiLayer : IRenderLayer, IOffscreenLayer, IInputHandler
         if (visual is IInputBindingsOwner owner)
         {
             this._inputHandlers.Add(owner.Input);
+            this._inputHandlers.AddStateReader(owner.Input);
         }
 
         if (visual is IInputHandler handler)
         {
             this._inputHandlers.Add(handler);
+        }
+
+        if (visual is IInputStateReader reader)
+        {
+            this._inputHandlers.AddStateReader(reader);
         }
     }
 
@@ -287,11 +294,17 @@ public class GuiLayer : IRenderLayer, IOffscreenLayer, IInputHandler
         if (visual is IInputBindingsOwner owner)
         {
             this._inputHandlers.Remove(owner.Input);
+            this._inputHandlers.RemoveStateReader(owner.Input);
         }
 
         if (visual is IInputHandler handler)
         {
             this._inputHandlers.Remove(handler);
+        }
+
+        if (visual is IInputStateReader reader)
+        {
+            this._inputHandlers.RemoveStateReader(reader);
         }
     }
 

@@ -18,7 +18,7 @@ namespace Imago;
 /// <item>Coordinates rendering through the Renderer</item>
 /// </list>
 /// </remarks>
-public class Stage : IInputHandler
+public class Stage : IInputHandler, IInputStateReader
 {
     private readonly List<ILayer> _allLayers = new();
     private readonly List<IRenderLayer> _mainLayers = new();
@@ -237,10 +237,12 @@ public class Stage : IInputHandler
     /// </summary>
     /// <remarks>
     /// The event stops at the first layer that handles it, or at a layer that blocks input below it.
+    /// The release of a key or button is not blocked, so the handler that took the press still receives it.
     /// </remarks>
     /// <param name="e">The input event.</param>
     public void HandleInput(InputEventArgs e)
     {
+        bool isRelease = e is ButtonEventArgs button && !button.IsDown;
         for (int i = this._allLayers.Count - 1; i >= 0; i--)
         {
             var layer = this._allLayers[i];
@@ -248,10 +250,37 @@ public class Stage : IInputHandler
 
             (layer as IInputHandler)?.HandleInput(e);
 
-            if (e.Handled || layer.BlocksInputBelow) return;
+            if (e.Handled) return;
+            if (layer.BlocksInputBelow && !isRelease) return;
         }
 
         (this._screen as IInputHandler)?.HandleInput(e);
+        if (e.Handled) return;
+
+        (this._screen as IInputBindingsOwner)?.Input.HandleInput(e);
+    }
+
+    /// <summary>
+    /// Lets the visible layers, from the highest ZOrder to the lowest, and then the screen read the input state.
+    /// </summary>
+    /// <remarks>
+    /// The layers below a layer that blocks input, and the screen, do not read it.
+    /// </remarks>
+    /// <param name="input">The input manager to read the state from.</param>
+    public void ReadInputState(InputManager input)
+    {
+        for (int i = this._allLayers.Count - 1; i >= 0; i--)
+        {
+            var layer = this._allLayers[i];
+            if (!layer.IsVisible) continue;
+
+            (layer as IInputStateReader)?.ReadInputState(input);
+
+            if (layer.BlocksInputBelow) return;
+        }
+
+        (this._screen as IInputStateReader)?.ReadInputState(input);
+        (this._screen as IInputBindingsOwner)?.Input.ReadInputState(input);
     }
 
     /// <summary>

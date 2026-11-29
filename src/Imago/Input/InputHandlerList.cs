@@ -3,13 +3,17 @@ using System.Collections.Generic;
 namespace Imago.Input;
 
 /// <summary>
-/// A list of input handlers. The handler that was added last receives the input first.
+/// A list of input handlers and input state readers. The one that was added last receives the input first.
 /// </summary>
-public sealed class InputHandlerList : IInputHandler
+public sealed class InputHandlerList : IInputHandler, IInputStateReader
 {
     private readonly List<IInputHandler> _handlers = new();
 
     private readonly List<IInputHandler> _receivers = new();
+
+    private readonly List<IInputStateReader> _stateReaders = new();
+
+    private readonly List<IInputStateReader> _stateReceivers = new();
 
     /// <summary>
     /// Adds a handler to the list.
@@ -29,6 +33,24 @@ public sealed class InputHandlerList : IInputHandler
         this._handlers.Remove(handler);
     }
 
+    /// <summary>
+    /// Adds a state reader to the list.
+    /// </summary>
+    /// <param name="reader">The state reader to add.</param>
+    public void AddStateReader(IInputStateReader reader)
+    {
+        this._stateReaders.Add(reader);
+    }
+
+    /// <summary>
+    /// Removes a state reader from the list.
+    /// </summary>
+    /// <param name="reader">The state reader to remove.</param>
+    public void RemoveStateReader(IInputStateReader reader)
+    {
+        this._stateReaders.Remove(reader);
+    }
+
     /// <inheritdoc/>
     public void HandleInput(InputEventArgs e)
     {
@@ -43,6 +65,22 @@ public sealed class InputHandlerList : IInputHandler
 
             handler.HandleInput(e);
             if (e.Handled) return;
+        }
+    }
+
+    /// <inheritdoc/>
+    public void ReadInputState(InputManager input)
+    {
+        // A reader can add or remove readers while it reads the state.
+        this._stateReceivers.Clear();
+        this._stateReceivers.AddRange(this._stateReaders);
+
+        for (int i = this._stateReceivers.Count - 1; i >= 0; i--)
+        {
+            var reader = this._stateReceivers[i];
+            if (!this._stateReaders.Contains(reader)) continue;
+
+            reader.ReadInputState(input);
         }
     }
 }

@@ -5,13 +5,15 @@ using NeoVeldrid;
 namespace Imago.Input;
 
 /// <summary>
-/// A name for a direction that the player gives with four keys.
+/// A name for a direction that the player gives with keys or with the mouse.
 /// </summary>
 public sealed class InputAxis2D
 {
     private readonly record struct DirectionKeys(Key Up, Key Down, Key Left, Key Right);
 
     private readonly List<DirectionKeys> _keys = new();
+
+    private float _mouseDeltaScale;
 
     /// <summary>
     /// Gets the name of the axis.
@@ -38,6 +40,20 @@ public sealed class InputAxis2D
     public InputAxis2D Keys(Key up, Key down, Key left, Key right)
     {
         this._keys.Add(new DirectionKeys(up, down, left, right));
+        return this;
+    }
+
+    /// <summary>
+    /// Adds the movement of the mouse to the axis.
+    /// </summary>
+    /// <remarks>
+    /// The mouse gives a value only while it is in relative mode.
+    /// </remarks>
+    /// <param name="scale">The value that one pixel of mouse movement gives.</param>
+    /// <returns>This instance for method chaining.</returns>
+    public InputAxis2D MouseDelta(float scale = 1f)
+    {
+        this._mouseDeltaScale = scale;
         return this;
     }
 
@@ -78,6 +94,16 @@ public sealed class InputAxis2D
             direction += Vector2.UnitX;
         }
 
-        return direction == Vector2.Zero ? direction : Vector2.Normalize(direction);
+        if (direction != Vector2.Zero)
+        {
+            direction = Vector2.Normalize(direction);
+        }
+
+        if (this._mouseDeltaScale != 0f && input.IsRelativeMouseMode)
+        {
+            direction += input.MouseDelta * this._mouseDeltaScale;
+        }
+
+        return direction;
     }
 }
