@@ -18,13 +18,12 @@ namespace Imago;
 /// <item>Coordinates rendering through the Renderer</item>
 /// </list>
 /// </remarks>
-public class Stage
+public class Stage : IInputHandler
 {
     private readonly List<ILayer> _allLayers = new();
     private readonly List<IRenderLayer> _mainLayers = new();
     private readonly List<IRenderLayer> _guiLayers = new();
     private readonly List<IRenderLayer> _overlayLayers = new();
-    private readonly List<IInputHandler> _inputHandlers = new();
     private readonly List<IMountListener> _mountListeners = new();
     private readonly HashSet<IMountable> _mountedItems = new();
     private Screen? _screen;
@@ -83,12 +82,7 @@ public class Stage
     /// </summary>
     public void EnableInputHandling()
     {
-        var input = InputManager.Instance;
-        input.MouseButtonPressed += this.Input_MouseButtonPressed;
-        input.MouseButtonReleased += this.Input_MouseButtonReleased;
-        input.MouseWheelScrolled += this.Input_MouseWheelScrolled;
-        input.KeyPressed += this.Input_KeyPressed;
-        input.KeyReleased += this.Input_KeyReleased;
+        InputManager.Instance.InputReceived += this.Input_InputReceived;
     }
 
     /// <summary>
@@ -96,37 +90,12 @@ public class Stage
     /// </summary>
     public void DisableInputHandling()
     {
-        var input = InputManager.Instance;
-        input.MouseButtonPressed -= this.Input_MouseButtonPressed;
-        input.MouseButtonReleased -= this.Input_MouseButtonReleased;
-        input.MouseWheelScrolled -= this.Input_MouseWheelScrolled;
-        input.KeyPressed -= this.Input_KeyPressed;
-        input.KeyReleased -= this.Input_KeyReleased;
+        InputManager.Instance.InputReceived -= this.Input_InputReceived;
     }
 
-    private void Input_MouseButtonPressed(object? sender, MouseButtonEventArgs e)
+    private void Input_InputReceived(object? sender, InputEventArgs e)
     {
-        this.HandleMousePressed(e);
-    }
-
-    private void Input_MouseButtonReleased(object? sender, MouseButtonEventArgs e)
-    {
-        this.HandleMouseReleased(e);
-    }
-
-    private void Input_MouseWheelScrolled(object? sender, MouseWheelEventArgs e)
-    {
-        this.HandleMouseWheelScrolled(e);
-    }
-
-    private void Input_KeyPressed(object? sender, KeyboardEventArgs e)
-    {
-        this.HandleKeyPressed(e);
-    }
-
-    private void Input_KeyReleased(object? sender, KeyboardEventArgs e)
-    {
-        this.HandleKeyReleased(e);
+        this.HandleInput(e);
     }
 
     /// <summary>
@@ -236,7 +205,6 @@ public class Stage
     {
         this._allLayers.Sort((a, b) => a.ZOrder.CompareTo(b.ZOrder));
 
-        this._inputHandlers.Clear();
         this._mountListeners.Clear();
         this._mainLayers.Clear();
         this._guiLayers.Clear();
@@ -244,11 +212,6 @@ public class Stage
 
         foreach (var layer in this._allLayers)
         {
-            if (layer is IInputHandler handler)
-            {
-                this._inputHandlers.Add(handler);
-            }
-
             if (layer is IMountListener listener)
             {
                 this._mountListeners.Add(listener);
@@ -270,88 +233,25 @@ public class Stage
     }
 
     /// <summary>
-    /// Handles mouse button press events by routing to input handlers in reverse Z-order.
+    /// Gives an input event to the visible layers, from the highest ZOrder to the lowest, and then to the screen.
     /// </summary>
-    /// <param name="e">The mouse button event arguments.</param>
-    public void HandleMousePressed(MouseButtonEventArgs e)
+    /// <remarks>
+    /// The event stops at the first layer that handles it, or at a layer that blocks input below it.
+    /// </remarks>
+    /// <param name="e">The input event.</param>
+    public void HandleInput(InputEventArgs e)
     {
-        for (int i = this._inputHandlers.Count - 1; i >= 0; i--)
+        for (int i = this._allLayers.Count - 1; i >= 0; i--)
         {
-            var handler = this._inputHandlers[i];
-            if (handler.IsVisible)
-            {
-                handler.HandleMousePressed(e);
-                if (e.Handled) return;
-            }
-        }
-    }
+            var layer = this._allLayers[i];
+            if (!layer.IsVisible) continue;
 
-    /// <summary>
-    /// Handles mouse button release events by routing to input handlers in reverse Z-order.
-    /// </summary>
-    /// <param name="e">The mouse button event arguments.</param>
-    public void HandleMouseReleased(MouseButtonEventArgs e)
-    {
-        for (int i = this._inputHandlers.Count - 1; i >= 0; i--)
-        {
-            var handler = this._inputHandlers[i];
-            if (handler.IsVisible)
-            {
-                handler.HandleMouseReleased(e);
-                if (e.Handled) return;
-            }
-        }
-    }
+            (layer as IInputHandler)?.HandleInput(e);
 
-    /// <summary>
-    /// Handles mouse wheel scroll events by routing to input handlers in reverse Z-order.
-    /// </summary>
-    /// <param name="e">The mouse wheel event arguments.</param>
-    public void HandleMouseWheelScrolled(MouseWheelEventArgs e)
-    {
-        for (int i = this._inputHandlers.Count - 1; i >= 0; i--)
-        {
-            var handler = this._inputHandlers[i];
-            if (handler.IsVisible)
-            {
-                handler.HandleMouseWheel(e);
-                if (e.Handled) return;
-            }
+            if (e.Handled || layer.BlocksInputBelow) return;
         }
-    }
 
-    /// <summary>
-    /// Handles key press events by routing to input handlers in reverse Z-order.
-    /// </summary>
-    /// <param name="e">The keyboard event arguments.</param>
-    public void HandleKeyPressed(KeyboardEventArgs e)
-    {
-        for (int i = this._inputHandlers.Count - 1; i >= 0; i--)
-        {
-            var handler = this._inputHandlers[i];
-            if (handler.IsVisible)
-            {
-                handler.HandleKeyPressed(e);
-                if (e.Handled || handler.BlocksInputBelow) return;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Handles key release events by routing to input handlers in reverse Z-order.
-    /// </summary>
-    /// <param name="e">The keyboard event arguments.</param>
-    public void HandleKeyReleased(KeyboardEventArgs e)
-    {
-        for (int i = this._inputHandlers.Count - 1; i >= 0; i--)
-        {
-            var handler = this._inputHandlers[i];
-            if (handler.IsVisible)
-            {
-                handler.HandleKeyReleased(e);
-                if (e.Handled || handler.BlocksInputBelow) return;
-            }
-        }
+        (this._screen as IInputHandler)?.HandleInput(e);
     }
 
     /// <summary>
@@ -378,7 +278,7 @@ public class Stage
             var layer = this._allLayers[i];
             layer.IsInputBlocked = blocked;
 
-            if (layer is IInputHandler { IsVisible: true, BlocksInputBelow: true })
+            if (layer.IsVisible && layer.BlocksInputBelow)
             {
                 blocked = true;
             }
@@ -390,9 +290,9 @@ public class Stage
     /// </summary>
     public bool IsCursorOverGui()
     {
-        foreach (var handler in this._inputHandlers)
+        foreach (var layer in this._allLayers)
         {
-            if (handler.IsVisible && handler.IsCursorOverElement)
+            if (layer.IsVisible && layer.IsCursorOverElement)
             {
                 return true;
             }

@@ -1,78 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Numerics;
 using Imago.Support.Numerics;
 using NeoVeldrid;
 using NeoVeldrid.Sdl2;
 
 namespace Imago.Input;
-
-/// <summary>
-/// Provides data for keyboard-related events.
-/// </summary>
-public class KeyboardEventArgs : HandledEventArgs
-{
-    /// <summary>
-    /// Gets the key that was pressed or released.
-    /// </summary>
-    public Key Key { get; internal set; } = default;
-
-    /// <summary>
-    /// Gets a value indicating whether the key is now in the down state.
-    /// </summary>
-    public bool IsDown { get; internal set; } = false;
-
-    /// <inheritdoc/>
-    public override string ToString()
-    {
-        return $"Key: {this.Key}, Handled: {this.Handled}";
-    }
-}
-
-/// <summary>
-/// Provides data for mouse button-related events.
-/// </summary>
-public class MouseButtonEventArgs : HandledEventArgs
-{
-    /// <summary>
-    /// Gets the mouse button that was pressed or released.
-    /// </summary>
-    public MouseButton Button { get; internal set; } = default;
-
-    /// <summary>
-    /// Gets a value indicating whether the mouse button is now in the down state.
-    /// </summary>
-    public bool IsDown { get; internal set; } = false;
-
-    /// <inheritdoc/>
-    public override string ToString()
-    {
-        return $"Button: {this.Button}, IsDown: {this.IsDown}, Handled: {this.Handled}";
-    }
-}
-
-/// <summary>
-/// Provides data for mouse wheel-related events.
-/// </summary>
-public class MouseWheelEventArgs : HandledEventArgs
-{
-    /// <summary>
-    /// Gets the delta of the mouse wheel scroll. This indicates the amount and direction the wheel was scrolled.
-    /// </summary>
-    public float WheelDelta { get; internal set; } = 0f;
-}
-
-/// <summary>
-/// Provides data for text input events.
-/// </summary>
-public class TextEventArgs : EventArgs
-{
-    /// <summary>
-    /// Gets the characters that were typed.
-    /// </summary>
-    public IReadOnlyList<char> TypedCharacters { get; internal set; } = [];
-}
 
 /// <summary>
 /// Captures and manages mouse and keyboard input from a window.
@@ -95,6 +28,12 @@ public class InputManager : IDisposable
     /// neither warping nor relative mode touches the OS cursor.
     /// </remarks>
     public static bool UseVirtualInput { get; set; } = false;
+
+    /// <summary>
+    /// Occurs when a key or a mouse button is pressed or released, or the mouse wheel is scrolled.
+    /// It occurs before the event of that input.
+    /// </summary>
+    public event EventHandler<InputEventArgs>? InputReceived;
 
     /// <summary>
     /// Occurs when a keyboard key is pressed.
@@ -562,6 +501,7 @@ public class InputManager : IDisposable
         this._keyboardEventArgs.Key = key;
         this._keyboardEventArgs.IsDown = true;
         this._keyboardEventArgs.Handled = false;
+        this.InputReceived?.Invoke(this, this._keyboardEventArgs);
         this.KeyPressed?.Invoke(this, this._keyboardEventArgs);
     }
 
@@ -574,6 +514,7 @@ public class InputManager : IDisposable
         this._keyboardEventArgs.Key = key;
         this._keyboardEventArgs.IsDown = false;
         this._keyboardEventArgs.Handled = false;
+        this.InputReceived?.Invoke(this, this._keyboardEventArgs);
         this.KeyReleased?.Invoke(this, this._keyboardEventArgs);
     }
 
@@ -586,6 +527,7 @@ public class InputManager : IDisposable
         this._mouseButtonEventArgs.Button = button;
         this._mouseButtonEventArgs.IsDown = true;
         this._mouseButtonEventArgs.Handled = false;
+        this.InputReceived?.Invoke(this, this._mouseButtonEventArgs);
         this.MouseButtonPressed?.Invoke(this, this._mouseButtonEventArgs);
     }
 
@@ -598,6 +540,7 @@ public class InputManager : IDisposable
         this._mouseButtonEventArgs.Button = button;
         this._mouseButtonEventArgs.IsDown = false;
         this._mouseButtonEventArgs.Handled = false;
+        this.InputReceived?.Invoke(this, this._mouseButtonEventArgs);
         this.MouseButtonReleased?.Invoke(this, this._mouseButtonEventArgs);
     }
 
@@ -619,6 +562,7 @@ public class InputManager : IDisposable
     {
         this._mouseWheelEventArgs.WheelDelta = delta;
         this._mouseWheelEventArgs.Handled = false;
+        this.InputReceived?.Invoke(this, this._mouseWheelEventArgs);
         this.MouseWheelScrolled?.Invoke(this, this._mouseWheelEventArgs);
     }
 }

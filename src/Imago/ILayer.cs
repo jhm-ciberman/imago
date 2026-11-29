@@ -30,6 +30,24 @@ public interface ILayer : IMountable
     public bool IsInputBlocked { get; set; }
 
     /// <summary>
+    /// Gets a value indicating whether this layer is actively receiving input.
+    /// </summary>
+    /// <remarks>
+    /// Returns false when the layer is invisible or when a higher layer blocks input to this layer.
+    /// </remarks>
+    public bool IsReceivingInput => this.IsVisible && !this.IsInputBlocked;
+
+    /// <summary>
+    /// Gets a value indicating whether the cursor is currently over any element in this layer.
+    /// </summary>
+    public bool IsCursorOverElement => false;
+
+    /// <summary>
+    /// Gets a value indicating whether this layer blocks input from reaching layers below it.
+    /// </summary>
+    public bool BlocksInputBelow => false;
+
+    /// <summary>
     /// Mounts this layer to the given <see cref="Stage"/>.
     /// </summary>
     /// <param name="stage">The stage to mount to.</param>

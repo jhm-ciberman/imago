@@ -103,6 +103,8 @@ public class GuiLayer : IRenderLayer, IOffscreenLayer, IInputHandler
 
     private readonly GuiMetrics? _metrics;
 
+    private readonly InputHandlerList _inputHandlers = new();
+
     /// <summary>
     /// Initializes a new instance of the <see cref="GuiLayer"/> class.
     /// </summary>
@@ -216,64 +218,71 @@ public class GuiLayer : IRenderLayer, IOffscreenLayer, IInputHandler
     /// </summary>
     public bool IsCursorOverElement { get; private set; } = false;
 
-    /// <summary>
-    /// Handles mouse button press events and dispatches them to the appropriate control.
-    /// </summary>
-    /// <param name="e">The event arguments.</param>
-    public void HandleMousePressed(MouseButtonEventArgs e)
+    /// <inheritdoc />
+    public void HandleInput(InputEventArgs e)
     {
-        this.ControlUnderCursor?.HandleMousePressed(e);
+        bool isMouseEvent = e is MouseButtonEventArgs || e is MouseWheelEventArgs;
+        bool isRelease = e is ButtonEventArgs button && !button.IsDown;
+        var control = isMouseEvent ? this.ControlUnderCursor : null;
 
-        if (this.BlocksInputBelow)
+        // The handler that took a press gets its release first, even when the mouse is now over a control.
+        if (control == null || isRelease)
+        {
+            this._inputHandlers.HandleInput(e);
+        }
+
+        if (control != null && !e.Handled)
+        {
+            HandleMouseInput(control, e);
+        }
+
+        if (isMouseEvent && this.BlocksInputBelow)
         {
             e.Handled = true;
         }
     }
 
-    /// <summary>
-    /// Handles mouse button release events and dispatches them to the appropriate control.
-    /// </summary>
-    /// <param name="e">The event arguments.</param>
-    public void HandleMouseReleased(MouseButtonEventArgs e)
+    private static void HandleMouseInput(Control control, InputEventArgs e)
     {
-        this.ControlUnderCursor?.HandleMouseReleased(e);
-
-        if (this.BlocksInputBelow)
+        if (e is MouseWheelEventArgs wheel)
         {
-            e.Handled = true;
+            control.HandleMouseWheel(wheel);
+        }
+        else if (e is MouseButtonEventArgs button)
+        {
+            if (button.IsDown)
+            {
+                control.HandleMousePressed(button);
+            }
+            else
+            {
+                control.HandleMouseReleased(button);
+            }
         }
     }
 
     /// <summary>
-    /// Handles mouse wheel scroll events and dispatches them to the appropriate control.
+    /// Notifies the layer that the specified control was mounted on it.
     /// </summary>
-    /// <param name="e">The event arguments.</param>
-    public void HandleMouseWheel(MouseWheelEventArgs e)
+    /// <param name="visual">The control.</param>
+    internal void NotifyMounted(Visual visual)
     {
-        this.ControlUnderCursor?.HandleMouseWheel(e);
-
-        if (this.BlocksInputBelow)
+        if (visual is IInputHandler handler)
         {
-            e.Handled = true;
+            this._inputHandlers.Add(handler);
         }
     }
 
     /// <summary>
-    /// Handles key press events.
+    /// Notifies the layer that the specified control was unmounted from it.
     /// </summary>
-    /// <param name="e">The event arguments.</param>
-    public void HandleKeyPressed(KeyboardEventArgs e)
+    /// <param name="visual">The control.</param>
+    internal void NotifyUnmounted(Visual visual)
     {
-        //
-    }
-
-    /// <summary>
-    /// Handles key release events.
-    /// </summary>
-    /// <param name="e">The event arguments.</param>
-    public void HandleKeyReleased(KeyboardEventArgs e)
-    {
-        //
+        if (visual is IInputHandler handler)
+        {
+            this._inputHandlers.Remove(handler);
+        }
     }
 
     /// <summary>

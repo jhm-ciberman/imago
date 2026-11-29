@@ -313,6 +313,7 @@ public class Node3D : IDisposable, IFormattable, IMountable
 
         this.Layer = scene;
         scene.NotifyTransformDirty(this);
+        scene.NotifyMounted(this);
 
         foreach (var child in this._children)
         {
@@ -341,6 +342,7 @@ public class Node3D : IDisposable, IFormattable, IMountable
             child.Unmount();
         }
 
+        this.Layer.NotifyUnmounted(this);
         this.Layer.Stage?.NotifyItemUnmounted(this);
         this.Unmounting?.Invoke(this, EventArgs.Empty);
         this.Layer = null;

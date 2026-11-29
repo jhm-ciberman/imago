@@ -386,6 +386,7 @@ public abstract class Visual : ObservableObject, IDisposable, IMountable
         this.IsArrangeValid = false;
         this.IsMeasureValid = false;
         this.Layer = layer;
+        layer.NotifyMounted(this);
         foreach (var child in this._visualChildren)
         {
             child.Mount(layer);
@@ -425,6 +426,7 @@ public abstract class Visual : ObservableObject, IDisposable, IMountable
             child.Unmount();
         }
 
+        this.Layer.NotifyUnmounted(this);
         this._bindings?.Dispose();
         this._bindings = null;
         this.Layer.Stage?.NotifyItemUnmounted(this);

@@ -6,6 +6,7 @@ using Imago.Graphics3D.SceneGraph.Cameras;
 using Imago.Graphics3D.SceneGraph.Immediate;
 using Imago.Graphics3D.SceneGraph.Nodes;
 using Imago.Graphics3D.SceneGraph.Picking;
+using Imago.Input;
 using Imago.Rendering;
 using Imago.Support.Drawing;
 using Imago.Templates;
@@ -18,7 +19,7 @@ namespace Imago.Graphics3D.SceneGraph;
 /// Represents a 3D scene containing a scene graph, camera, and environment.
 /// </summary>
 [ContentProperty(nameof(Root))]
-public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IDisposable
+public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IDisposable
 {
     /// <inheritdoc />
     public int ZOrder { get; init; } = 0;
@@ -145,6 +146,7 @@ public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IDisposable
     private readonly List<ImmediateRenderable3D> _immediateRenderables = new();
     private readonly HashSet<Skeleton> _skeletons = new();
     private readonly List<IParticleSystem> _particleSystems = new();
+    private readonly InputHandlerList _inputHandlers = new();
 
     internal RenderQueue PickingRenderQueue { get; } = new RenderQueue(RenderQueues.Picking);
     internal RenderQueue OpaqueRenderQueue { get; } = new RenderQueue(RenderQueues.Opaque);
@@ -290,6 +292,12 @@ public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IDisposable
         return true;
     }
 
+    /// <inheritdoc />
+    public void HandleInput(InputEventArgs e)
+    {
+        this._inputHandlers.HandleInput(e);
+    }
+
     /// <summary>
     /// Updates the scene state.
     /// </summary>
@@ -379,6 +387,30 @@ public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IDisposable
         foreach (var skeleton in this._skeletons)
         {
             skeleton.Update();
+        }
+    }
+
+    /// <summary>
+    /// Notifies the scene that the specified node was mounted on it.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    internal void NotifyMounted(Node3D node)
+    {
+        if (node is IInputHandler handler)
+        {
+            this._inputHandlers.Add(handler);
+        }
+    }
+
+    /// <summary>
+    /// Notifies the scene that the specified node was unmounted from it.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    internal void NotifyUnmounted(Node3D node)
+    {
+        if (node is IInputHandler handler)
+        {
+            this._inputHandlers.Remove(handler);
         }
     }
 

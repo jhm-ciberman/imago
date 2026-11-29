@@ -165,42 +165,17 @@ public sealed class ImGuiLayer : IRenderLayer, IInputHandler, IMountListener, ID
     }
 
     /// <inheritdoc />
-    public void HandleMousePressed(MouseButtonEventArgs e)
-    {
-        if (ImGui.GetIO().WantCaptureMouse)
-        {
-            e.Handled = true;
-        }
-    }
-
-    /// <inheritdoc />
-    public void HandleMouseReleased(MouseButtonEventArgs e)
+    public void HandleInput(InputEventArgs e)
     {
         // Releases always pass through, so a press that started outside ImGui still ends.
-    }
+        if (e is ButtonEventArgs button && !button.IsDown) return;
 
-    /// <inheritdoc />
-    public void HandleMouseWheel(MouseWheelEventArgs e)
-    {
-        if (ImGui.GetIO().WantCaptureMouse)
+        var io = ImGui.GetIO();
+        bool isCaptured = e is KeyboardEventArgs ? io.WantCaptureKeyboard : io.WantCaptureMouse;
+        if (isCaptured)
         {
             e.Handled = true;
         }
-    }
-
-    /// <inheritdoc />
-    public void HandleKeyPressed(KeyboardEventArgs e)
-    {
-        if (ImGui.GetIO().WantCaptureKeyboard)
-        {
-            e.Handled = true;
-        }
-    }
-
-    /// <inheritdoc />
-    public void HandleKeyReleased(KeyboardEventArgs e)
-    {
-        // Releases always pass through, so a press that started outside ImGui still ends.
     }
 
     /// <inheritdoc />
