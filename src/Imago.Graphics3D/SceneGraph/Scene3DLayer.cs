@@ -396,6 +396,11 @@ public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IDispo
     /// <param name="node">The node.</param>
     internal void NotifyMounted(Node3D node)
     {
+        if (node is IInputBindingsOwner owner)
+        {
+            this._inputHandlers.Add(owner.Input);
+        }
+
         if (node is IInputHandler handler)
         {
             this._inputHandlers.Add(handler);
@@ -408,6 +413,11 @@ public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IDispo
     /// <param name="node">The node.</param>
     internal void NotifyUnmounted(Node3D node)
     {
+        if (node is IInputBindingsOwner owner)
+        {
+            this._inputHandlers.Remove(owner.Input);
+        }
+
         if (node is IInputHandler handler)
         {
             this._inputHandlers.Remove(handler);

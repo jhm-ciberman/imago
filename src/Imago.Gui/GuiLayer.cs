@@ -267,6 +267,11 @@ public class GuiLayer : IRenderLayer, IOffscreenLayer, IInputHandler
     /// <param name="visual">The control.</param>
     internal void NotifyMounted(Visual visual)
     {
+        if (visual is IInputBindingsOwner owner)
+        {
+            this._inputHandlers.Add(owner.Input);
+        }
+
         if (visual is IInputHandler handler)
         {
             this._inputHandlers.Add(handler);
@@ -279,6 +284,11 @@ public class GuiLayer : IRenderLayer, IOffscreenLayer, IInputHandler
     /// <param name="visual">The control.</param>
     internal void NotifyUnmounted(Visual visual)
     {
+        if (visual is IInputBindingsOwner owner)
+        {
+            this._inputHandlers.Remove(owner.Input);
+        }
+
         if (visual is IInputHandler handler)
         {
             this._inputHandlers.Remove(handler);

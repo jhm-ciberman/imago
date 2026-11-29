@@ -198,8 +198,8 @@ public class InputManager : IDisposable
             KeyEvent ke = this.InputSnapshot.KeyEvents[i];
             if (ke.Down)
             {
-                this.SetKeyDown(ke.Key);
-                this.OnKeyPressed(ke.Key);
+                bool isRepeat = !this.SetKeyDown(ke.Key);
+                this.OnKeyPressed(ke.Key, isRepeat);
             }
             else
             {
@@ -242,8 +242,8 @@ public class InputManager : IDisposable
         {
             if (isDown)
             {
-                this.SetKeyDown(key);
-                this.OnKeyPressed(key);
+                bool isRepeat = !this.SetKeyDown(key);
+                this.OnKeyPressed(key, isRepeat);
             }
             else
             {
@@ -430,6 +430,36 @@ public class InputManager : IDisposable
     }
 
     /// <summary>
+    /// Gets a value indicating whether the specified action is currently held down.
+    /// </summary>
+    /// <param name="action">The action to check.</param>
+    /// <returns>True if one of the triggers of the action is down; otherwise, false.</returns>
+    public bool IsActionDown(InputAction action)
+    {
+        return action.IsDown(this);
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the specified trigger is currently held down.
+    /// </summary>
+    /// <param name="trigger">The trigger to check.</param>
+    /// <returns>True if the trigger is down; otherwise, false.</returns>
+    public bool IsTriggerDown(InputTrigger trigger)
+    {
+        return trigger.IsDown(this);
+    }
+
+    /// <summary>
+    /// Gets the direction that is currently held on the specified axis.
+    /// </summary>
+    /// <param name="axis">The axis to read.</param>
+    /// <returns>A vector of length 1, or zero if no direction is held. Up is negative Y and right is positive X.</returns>
+    public Vector2 ReadAxis(InputAxis2D axis)
+    {
+        return axis.Read(this);
+    }
+
+    /// <summary>
     /// Queues a key press. It is applied at the start of the next frame, like a press on the real keyboard.
     /// </summary>
     /// <param name="key">The key to press.</param>
@@ -483,13 +513,13 @@ public class InputManager : IDisposable
         this._queuedWheelDelta += delta;
     }
 
-    private void SetKeyDown(Key key)
+    private bool SetKeyDown(Key key)
     {
-        if (this._keysDown.Add(key))
-        {
-            this._keysPressedThisFrame.Add(key);
-            this._keysReleasedThisFrame.Remove(key);
-        }
+        if (!this._keysDown.Add(key)) return false;
+
+        this._keysPressedThisFrame.Add(key);
+        this._keysReleasedThisFrame.Remove(key);
+        return true;
     }
 
     private void SetKeyUp(Key key)
@@ -529,10 +559,12 @@ public class InputManager : IDisposable
     /// Raises the <see cref="KeyPressed"/> event.
     /// </summary>
     /// <param name="key">The key that was pressed.</param>
-    protected void OnKeyPressed(Key key)
+    /// <param name="isRepeat">Whether the key was already down.</param>
+    protected void OnKeyPressed(Key key, bool isRepeat)
     {
         this._keyboardEventArgs.Key = key;
         this._keyboardEventArgs.IsDown = true;
+        this._keyboardEventArgs.IsRepeat = isRepeat;
         this._keyboardEventArgs.Modifiers = this.Modifiers;
         this._keyboardEventArgs.Handled = false;
         this.InputReceived?.Invoke(this, this._keyboardEventArgs);
@@ -547,6 +579,7 @@ public class InputManager : IDisposable
     {
         this._keyboardEventArgs.Key = key;
         this._keyboardEventArgs.IsDown = false;
+        this._keyboardEventArgs.IsRepeat = false;
         this._keyboardEventArgs.Modifiers = this.Modifiers;
         this._keyboardEventArgs.Handled = false;
         this.InputReceived?.Invoke(this, this._keyboardEventArgs);

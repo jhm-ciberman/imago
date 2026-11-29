@@ -280,6 +280,29 @@ public class Control : Visual
     }
 
     /// <summary>
+    /// Checks if an input action is held down right now.
+    /// </summary>
+    /// <param name="action">The action to check.</param>
+    /// <returns>True if the action is down and the layer of the control receives input, false otherwise.</returns>
+    protected bool IsInputActionDown(InputAction action)
+    {
+        return this.Layer?.IsReceivingInput == true && this.Layer.Input.IsActionDown(action);
+    }
+
+    /// <summary>
+    /// Reads the direction that is held on an input axis right now.
+    /// </summary>
+    /// <param name="axis">The axis to read.</param>
+    /// <returns>
+    /// A vector of length 1, or zero if no direction is held or the layer of the control does not receive input.
+    /// Up is negative Y and right is positive X.
+    /// </returns>
+    protected Vector2 ReadInputAxis(InputAxis2D axis)
+    {
+        return this.Layer?.IsReceivingInput == true ? this.Layer.Input.ReadAxis(axis) : Vector2.Zero;
+    }
+
+    /// <summary>
     /// Gets the parent of this control as a <see cref="Control"/>, or null if the parent is not a <see cref="Control"/> or if the control has no parent.
     /// </summary>
     protected Control? ControlParent => this.Parent as Control;

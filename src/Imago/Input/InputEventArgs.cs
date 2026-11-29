@@ -34,6 +34,11 @@ public class KeyboardEventArgs : ButtonEventArgs
     public Key Key { get; internal set; } = default;
 
     /// <summary>
+    /// Gets a value indicating whether the key was already down. The system repeats the press of a key that is held.
+    /// </summary>
+    public bool IsRepeat { get; internal set; } = false;
+
+    /// <summary>
     /// Gets the modifier keys that were down when the key was pressed or released.
     /// </summary>
     public ModifierKeys Modifiers { get; internal set; } = ModifierKeys.None;
