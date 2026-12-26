@@ -1,6 +1,5 @@
 using Imago.Support.Numerics;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using OneImage;
 
 namespace Imago.Textures;
 
@@ -16,9 +15,12 @@ public static class ImageExtensions
     /// <param name="region">The region to scan in pixels, or null to scan the whole image.</param>
     /// <param name="alphaThreshold">The alpha below which a pixel counts as transparent.</param>
     /// <returns>The tight rectangle in image coordinates, or null when the region is fully transparent.</returns>
-    public static RectInt? GetTightRect(this Image<Rgba32> image, RectInt? region = null, byte alphaThreshold = 128)
+    public static RectInt? GetTightRect(this Image image, RectInt? region = null, byte alphaThreshold = 128)
     {
         var bounds = region ?? new RectInt(0, 0, image.Width, image.Height);
+
+        var pixels = new Rgba32[bounds.Width * bounds.Height];
+        image.CopyPixelsTo<Rgba32>(pixels, new ImageRect(bounds.X, bounds.Y, bounds.Width, bounds.Height));
 
         int left = bounds.Right, right = bounds.Left - 1, top = bounds.Bottom, bottom = bounds.Top - 1;
 
@@ -26,7 +28,7 @@ public static class ImageExtensions
         {
             for (int x = bounds.Left; x < bounds.Right; x++)
             {
-                if (image[x, y].A < alphaThreshold) continue;
+                if (pixels[(y - bounds.Top) * bounds.Width + x - bounds.Left].A < alphaThreshold) continue;
 
                 if (x < left) left = x;
                 if (x > right) right = x;

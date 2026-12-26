@@ -9,7 +9,6 @@ using Imago.Rendering;
 using Imago.Support;
 using Microsoft.Extensions.DependencyInjection;
 using NeoVeldrid;
-using SixLabors.ImageSharp;
 
 namespace Imago.Scenarios;
 
@@ -228,10 +227,10 @@ public abstract class Scenario : IDisposable
         // A screen changed this frame is not laid out and has no glyphs in the atlas until the next update.
         await this.NextFrame();
 
-        using var image = this._capturer!.Capture(this.App.Stage, includeUi: includeUi);
+        var image = this._capturer!.Capture(this.App.Stage, includeUi: includeUi);
         string fileName = $"{this._shots.Count:D2}_{label.Slug()}.png";
         string path = Path.Combine(this.OutputDirectory, fileName);
-        image.SaveAsPng(path);
+        image.Save(path);
         this._shots.Add(path);
         this.Log($"captured {fileName}");
     }

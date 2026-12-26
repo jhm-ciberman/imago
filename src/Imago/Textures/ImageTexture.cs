@@ -1,5 +1,4 @@
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using OneImage;
 
 namespace Imago.Textures;
 
@@ -10,11 +9,11 @@ public class ImageTexture : Texture
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="ImageTexture"/> class from an existing image.
-    /// The pixel data is copied, so the image remains owned by the caller.
+    /// The pixel data is copied.
     /// </summary>
     /// <param name="image">The image to create the texture from.</param>
     /// <param name="srgb">Whether to treat the image data as sRGB color space.</param>
-    public ImageTexture(Image<Rgba32> image, bool srgb = true)
+    public ImageTexture(Image image, bool srgb = true)
         : base((uint)image.Width, (uint)image.Height, 0, srgb)
     {
         this.SetDataFromImage(image);
@@ -28,7 +27,6 @@ public class ImageTexture : Texture
     /// <returns>The loaded texture.</returns>
     public static ImageTexture Load(string path, bool srgb = true)
     {
-        using var image = Image.Load<Rgba32>(path);
-        return new ImageTexture(image, srgb);
+        return new ImageTexture(Image.Load(path), srgb);
     }
 }

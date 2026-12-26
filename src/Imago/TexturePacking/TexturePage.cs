@@ -4,8 +4,7 @@ using System.Numerics;
 using Imago.Support.Collections;
 using Imago.Support.Numerics;
 using Imago.Textures;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using OneImage;
 
 namespace Imago.TexturePacking;
 
@@ -23,9 +22,9 @@ public class TexturePage : IDisposable
     public bool IsDirty { get; private set; } = false;
 
     /// <summary>
-    /// The image that will be used to store the atlas.
+    /// The canvas that will be used to store the atlas.
     /// </summary>
-    public Image<Rgba32> Image { get; }
+    public Canvas Canvas { get; }
 
     /// <summary>
     /// The texture that contains the atlas.
@@ -52,8 +51,8 @@ public class TexturePage : IDisposable
         this._binPacker = new BinPacker(size, size);
         this._tileSize = tileSize;
 
-        this.Image = new Image<Rgba32>((int)atlasSize, (int)atlasSize);
-        this.Texture = new Texture((uint)this.Image.Width, (uint)this.Image.Height, mipMapLevels, group.IsSrgb);
+        this.Canvas = new Canvas((int)atlasSize, (int)atlasSize, PixelFormat.Rgba8);
+        this.Texture = new Texture((uint)this.Canvas.Width, (uint)this.Canvas.Height, mipMapLevels, group.IsSrgb);
         this.Texture.Name = $"Texture Page ({group.Name})";
     }
 
@@ -64,7 +63,7 @@ public class TexturePage : IDisposable
     {
         if (this.IsDirty)
         {
-            this.Texture.SetDataFromImage(this.Image);
+            this.Texture.SetDataFromImage(this.Canvas.AsImage());
             this.IsDirty = false;
         }
     }
@@ -96,10 +95,10 @@ public class TexturePage : IDisposable
 
         coords *= this._tileSize;
 
-        operation.Draw(this.Image, coords);
+        operation.Draw(this.Canvas, coords);
         this.IsDirty = true;
 
-        Vector2 imgSize = new Vector2(this.Image.Width, this.Image.Height);
+        Vector2 imgSize = new Vector2(this.Canvas.Width, this.Canvas.Height);
         Vector2 uvTopLeft = coords / imgSize;
         Vector2 uvBottomRight = (coords + operation.Size) / imgSize;
 
@@ -142,11 +141,12 @@ public class TexturePage : IDisposable
 
         // Clear the released region so freed slots are visible in atlas dumps
         var pixelTopLeft = packedTexture.PixelTopLeft;
-        for (int py = pixelTopLeft.Y; py < pixelTopLeft.Y + size.Y; py++)
+        var region = new ImageRect(pixelTopLeft.X, pixelTopLeft.Y, size.X, size.Y);
+        using (var pixels = this.Canvas.Lock<Rgba32>(region, LockAccess.Write))
         {
-            for (int px = pixelTopLeft.X; px < pixelTopLeft.X + size.X; px++)
+            for (int row = 0; row < pixels.Height; row++)
             {
-                this.Image[px, py] = new Rgba32(255, 0, 255, 255);
+                pixels.GetRow(row).Fill(new Rgba32(255, 0, 255, 255));
             }
         }
 
@@ -177,7 +177,7 @@ public class TexturePage : IDisposable
             throw new InvalidOperationException("The packed texture has not enough size to contain the operation.");
         }
 
-        operation.Draw(this.Image, packedTexture.PixelTopLeft);
+        operation.Draw(this.Canvas, packedTexture.PixelTopLeft);
         this.IsDirty = true;
     }
 
@@ -187,7 +187,7 @@ public class TexturePage : IDisposable
     /// <param name="path">The path to save the PNG file to.</param>
     public void SaveToPng(string path)
     {
-        this.Image.SaveAsPng(path);
+        this.Canvas.AsImage().Save(path);
     }
 
     /// <summary>
@@ -195,7 +195,7 @@ public class TexturePage : IDisposable
     /// </summary>
     public void Dispose()
     {
-        this.Image.Dispose();
+        this.Canvas.Dispose();
         this.Texture.Dispose();
     }
 }

@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Imago.Textures;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using OneImage;
 
 namespace Imago.Rendering;
 
@@ -32,14 +31,14 @@ public sealed class StageCapturer : IDisposable
     /// Captures the given stage into a new image.
     /// </summary>
     /// <remarks>
-    /// Honors scene and layer visibility. The returned image has a top-left origin and is owned by the caller.
+    /// Honors scene and layer visibility. The returned image has a top-left origin.
     /// </remarks>
     /// <param name="stage">The stage to capture.</param>
     /// <param name="width">The capture width in pixels. Defaults to the current screen width.</param>
     /// <param name="height">The capture height in pixels. Defaults to the current screen height.</param>
     /// <param name="includeUi">Whether to keep the layers drawn above the main render target, like the GUI, or capture only the main layers.</param>
     /// <returns>A new image holding the captured frame.</returns>
-    public Image<Rgba32> Capture(Stage stage, uint? width = null, uint? height = null, bool includeUi = true)
+    public Image Capture(Stage stage, uint? width = null, uint? height = null, bool includeUi = true)
     {
         uint targetWidth = width ?? this._renderer.FullScreenRenderTexture.Width;
         uint targetHeight = height ?? this._renderer.FullScreenRenderTexture.Height;

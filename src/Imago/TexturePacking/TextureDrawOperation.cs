@@ -1,15 +1,12 @@
-using System;
 using Imago.Support.Numerics;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
+using OneImage;
 
 namespace Imago.TexturePacking;
 
 /// <summary>
 /// Represents a drawing operation that can render an image onto a texture atlas.
 /// </summary>
-public class TextureDrawOperation : IDrawOperation, IDisposable
+public class TextureDrawOperation : IDrawOperation
 {
     /// <inheritdoc />
     public Vector2Int Size { get; }
@@ -17,7 +14,7 @@ public class TextureDrawOperation : IDrawOperation, IDisposable
     private readonly Image _image;
 
     /// <summary>
-    /// Creates a new <see cref="TextureDrawOperation"/> from the given <see cref="Image{Rgba32}"/>.
+    /// Creates a new <see cref="TextureDrawOperation"/> from the given <see cref="Image"/>.
     /// </summary>
     /// <param name="image">The image to draw.</param>
     public TextureDrawOperation(Image image)
@@ -30,31 +27,17 @@ public class TextureDrawOperation : IDrawOperation, IDisposable
     /// Creates a new <see cref="TextureDrawOperation"/> from an image loaded from disk.
     /// </summary>
     /// <param name="path">The path to the image to load.</param>
-    public TextureDrawOperation(string path) : this(Image.Load<Rgba32>(path))
+    public TextureDrawOperation(string path) : this(Image.Load(path))
     {
     }
-
-    private static GraphicsOptions GraphicsOptions { get; } = new GraphicsOptions
-    {
-        Antialias = false, // We are just copying, we don't need antialiasing
-        AlphaCompositionMode = PixelAlphaCompositionMode.Src, // We want to override the alpha channel, not blend it
-    };
 
     /// <inheritdoc />
-    void IDrawOperation.Draw(Image<Rgba32> destination, Vector2Int position)
+    void IDrawOperation.Draw(Canvas destination, Vector2Int position)
     {
-        destination.Mutate(ctx => ctx.DrawImage(
-            foreground: this._image,
-            backgroundLocation: new Point(position.X, position.Y),
-            options: GraphicsOptions)
+        // A copy, not a blend: the atlas keeps the alpha of the image.
+        destination.CopyFrom<Rgba32>(
+            this._image.ToArray<Rgba32>(),
+            new ImageRect(position.X, position.Y, this._image.Width, this._image.Height)
         );
-    }
-
-    /// <summary>
-    /// Disposes the texture draw operation and releases associated resources.
-    /// </summary>
-    public void Dispose()
-    {
-        this._image.Dispose();
     }
 }

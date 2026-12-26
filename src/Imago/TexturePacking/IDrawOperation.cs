@@ -1,6 +1,5 @@
 using Imago.Support.Numerics;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using OneImage;
 
 namespace Imago.TexturePacking;
 
@@ -15,9 +14,9 @@ public interface IDrawOperation
     public Vector2Int Size { get; }
 
     /// <summary>
-    /// Draws the texture to the specified image.
+    /// Draws the texture to the specified canvas.
     /// </summary>
-    /// <param name="destination">The image to draw to.</param>
+    /// <param name="destination">The canvas to draw to. It has 8-bit RGBA pixels.</param>
     /// <param name="position">The position to draw the texture at.</param>
-    public void Draw(Image<Rgba32> destination, Vector2Int position);
+    public void Draw(Canvas destination, Vector2Int position);
 }

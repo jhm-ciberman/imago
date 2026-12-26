@@ -11,8 +11,8 @@ using Imago.Textures;
 using NeoVeldrid;
 using NeoVeldrid.Sdl2;
 using NeoVeldrid.StartupUtilities;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using OneImage;
+using RgbaFloat = NeoVeldrid.RgbaFloat;
 using Texture = Imago.Textures.Texture;
 
 namespace Imago.Rendering;
@@ -367,25 +367,25 @@ public class Renderer : IDisposable
     /// </remarks>
     /// <param name="renderTexture">The render texture whose color target is read back.</param>
     /// <returns>A new image holding a copy of the render texture's color contents.</returns>
-    public Image<Rgba32> ReadColorToImage(RenderTexture renderTexture)
+    public Image ReadColorToImage(RenderTexture renderTexture)
     {
-        var image = new Image<Rgba32>((int)renderTexture.Width, (int)renderTexture.Height);
-        this.ReadColorToImage(renderTexture, image);
-        return image;
+        using var canvas = new Canvas((int)renderTexture.Width, (int)renderTexture.Height, OneImage.PixelFormat.Rgba8);
+        this.ReadColorToCanvas(renderTexture, canvas);
+        return canvas.Snapshot();
     }
 
     /// <summary>
-    /// Copies the color contents of a render texture back into an existing CPU-side image.
+    /// Copies the color contents of a render texture back into an existing canvas.
     /// </summary>
     /// <remarks>
-    /// Lets the caller reuse a single image across captures instead of allocating one each time.
+    /// Lets the caller reuse a single canvas across captures instead of allocating one each time.
     /// Issues a GPU copy into a staging texture and blocks until it completes, so this is meant for
     /// occasional offscreen captures (thumbnails, atlas bakes), not per-frame use. The destination
     /// receives the pixels with a top-left origin regardless of the backend's framebuffer orientation.
     /// </remarks>
     /// <param name="renderTexture">The render texture whose color target is read back.</param>
-    /// <param name="destination">The image to fill. Its dimensions must match the render texture.</param>
-    public void ReadColorToImage(RenderTexture renderTexture, Image<Rgba32> destination)
+    /// <param name="destination">The canvas to fill. It must have 8-bit RGBA pixels and the size of the render texture.</param>
+    public void ReadColorToCanvas(RenderTexture renderTexture, Canvas destination)
     {
         Guard.IsEqualTo(destination.Width, (int)renderTexture.Width);
         Guard.IsEqualTo(destination.Height, (int)renderTexture.Height);
@@ -412,12 +412,15 @@ public class Renderer : IDisposable
         var view = gd.Map<Rgba32>(staging, MapMode.Read);
         try
         {
+            using var pixels = destination.Lock<Rgba32>(new ImageRect(0, 0, (int)width, (int)height), LockAccess.Write);
+
             for (int y = 0; y < height; y++)
             {
                 int sourceY = flipY ? (int)height - 1 - y : y;
+                Span<Rgba32> row = pixels.GetRow(y);
                 for (int x = 0; x < width; x++)
                 {
-                    destination[x, y] = view[x, sourceY];
+                    row[x] = view[x, sourceY];
                 }
             }
         }

@@ -9,7 +9,7 @@
         <ProjectReference Include="../Imago.Support/Imago.Support.csproj" />
 
         <PackageReference Include="FontStashSharp.PlatformAgnostic" />
-        <PackageReference Include="SixLabors.ImageSharp" />
+        <PackageReference Include="RecursiveAI.OneImage" />
         <PackageReference Include="NeoVeldrid" />
         <PackageReference Include="NeoVeldrid.SDL2" />
         <PackageReference Include="NeoVeldrid.SPIRV" />

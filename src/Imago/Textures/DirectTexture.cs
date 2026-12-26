@@ -2,8 +2,8 @@ using System;
 using System.Numerics;
 using Imago.Rendering;
 using NeoVeldrid;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using OneImage;
+using PixelFormat = NeoVeldrid.PixelFormat;
 
 namespace Imago.Textures;
 
@@ -73,13 +73,13 @@ public class DirectTexture : ITexture
     /// Updates the entire texture with data from the specified image.
     /// </summary>
     /// <param name="image">The image to update the texture with.</param>
-    public unsafe void Update(Image<Rgba32> image)
+    public unsafe void Update(Image image)
     {
         if (image.Width != this.Width || image.Height != this.Height)
             throw new ArgumentException("Image size does not match texture size.");
 
         byte[] buffer = new byte[image.Width * image.Height * sizeof(Rgba32)];
-        image.CopyPixelDataTo(buffer);
+        image.CopyPixelsTo(buffer, new ImageRect(0, 0, image.Width, image.Height));
 
         fixed (void* ptr = buffer)
         {
@@ -100,13 +100,13 @@ public class DirectTexture : ITexture
     /// <param name="image">The image to update the texture area with.</param>
     /// <param name="x">The X coordinate of the area to update.</param>
     /// <param name="y">The Y coordinate of the area to update.</param>
-    public unsafe void UpdateArea(Image<Rgba32> image, uint x, uint y)
+    public unsafe void UpdateArea(Image image, uint x, uint y)
     {
         if (x + image.Width > this.Width || y + image.Height > this.Height)
             throw new ArgumentException($"The size of the rectangle to update is larger than the texture. The area to update is ({x}, {y}) to ({x + image.Width}, {y + image.Height}) and the texture is {this.Width}x{this.Height}.");
 
         byte[] buffer = new byte[image.Width * image.Height * sizeof(Rgba32)];
-        image.CopyPixelDataTo(buffer);
+        image.CopyPixelsTo(buffer, new ImageRect(0, 0, image.Width, image.Height));
 
         fixed (void* ptr = buffer)
         {

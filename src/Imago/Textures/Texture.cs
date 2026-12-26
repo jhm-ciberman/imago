@@ -2,9 +2,9 @@ using System;
 using System.Numerics;
 using Imago.Rendering;
 using NeoVeldrid;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using OneImage;
 using Color = Imago.Support.Drawing.Color;
+using PixelFormat = NeoVeldrid.PixelFormat;
 using Vector2Int = Imago.Support.Numerics.Vector2Int;
 
 namespace Imago.Textures;
@@ -43,8 +43,7 @@ public class Texture : ITexture, ITextureRegion, IDisposable
 
     private static Texture MakeSolid(Rgba32 color)
     {
-        using var image = new Image<Rgba32>(2, 2, color);
-        return new ImageTexture(image);
+        return new ImageTexture(Image.FromPixels<Rgba32>([color, color, color, color], 2, 2));
     }
 
     /// <summary>
@@ -157,15 +156,15 @@ public class Texture : ITexture, ITextureRegion, IDisposable
     }
 
     /// <summary>
-    /// Sets the texture data from an <see cref="Image{Rgba32}"/>.
+    /// Sets the texture data from an <see cref="Image"/>.
     /// </summary>
     /// <param name="image">The image to upload.</param>
-    public unsafe void SetDataFromImage(Image<Rgba32> image)
+    public unsafe void SetDataFromImage(Image image)
     {
         if (image.Width != this.Width || image.Height != this.Height)
             throw new ArgumentException("Image size does not match texture size.");
 
-        image.CopyPixelDataTo(this._data);
+        image.CopyPixelsTo(this._data, new ImageRect(0, 0, image.Width, image.Height));
 
         this.OnTextureDirty();
     }
