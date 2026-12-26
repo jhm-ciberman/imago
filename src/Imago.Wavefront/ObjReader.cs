@@ -9,10 +9,10 @@ using Imago.Graphics3D.Meshes;
 namespace Imago.Wavefront;
 
 /// <summary>
-/// Reads meshes and scenes from a Wavefront OBJ file.
+/// Reads models and meshes from a Wavefront OBJ file. It does not use the GPU.
 /// </summary>
 /// <remarks>
-/// Only what you read is loaded on the GPU. The results belong to the caller and keep working after the reader is disposed.
+/// The results keep working after the reader is disposed.
 /// </remarks>
 public sealed class ObjReader : IDisposable
 {
@@ -20,6 +20,8 @@ public sealed class ObjReader : IDisposable
     /// Gets the names of all the groups in the file.
     /// </summary>
     public IReadOnlyList<string> GroupNames => this._groupNames;
+
+    private const int MaxVertices = ushort.MaxValue + 1;
 
     private readonly List<Vector3> _positions = new List<Vector3>();
     private readonly List<Vector3> _normals = new List<Vector3>();
@@ -46,36 +48,38 @@ public sealed class ObjReader : IDisposable
     }
 
     /// <summary>
-    /// Reads the whole file as a scene, or a single group.
+    /// Reads the whole file, or a single group.
     /// </summary>
     /// <param name="groupName">The name of the group to read. If null, all the groups are read.</param>
-    /// <returns>The scene. The caller owns it.</returns>
+    /// <returns>The root node of the model. Each group is a child node, unless only one group is read.</returns>
     /// <exception cref="KeyNotFoundException">Thrown if the group is not found.</exception>
-    public ObjScene ReadScene(string? groupName = null)
+    /// <exception cref="NotSupportedException">Thrown if a group has too many vertices.</exception>
+    public NodeData ReadModel(string? groupName = null)
     {
         ObjectDisposedException.ThrowIf(this._isDisposed, this);
 
         if (groupName != null)
         {
-            Mesh mesh = this.ReadMesh(groupName) ?? throw new KeyNotFoundException($"Could not find group with name {groupName}");
-            return new ObjScene(mesh);
+            MeshData mesh = this.ReadMesh(groupName) ?? throw new KeyNotFoundException($"Could not find group with name {groupName}");
+            return new NodeData { Name = groupName, Meshes = { mesh } };
         }
 
-        var groups = new List<KeyValuePair<string, Mesh>>();
+        var model = new NodeData { Name = "OBJ_Root" };
         foreach (string name in this._groupNames)
         {
-            groups.Add(new KeyValuePair<string, Mesh>(name, this.CreateMesh(this._groups[name])));
+            model.Children.Add(new NodeData { Name = name, Meshes = { this.CreateMesh(this._groups[name]) } });
         }
 
-        return new ObjScene("OBJ_Root", groups);
+        return model;
     }
 
     /// <summary>
     /// Reads the mesh of a group.
     /// </summary>
     /// <param name="groupName">The name of the group.</param>
-    /// <returns>The mesh, or null if the group is not found. The caller owns it.</returns>
-    public Mesh? ReadMesh(string groupName)
+    /// <returns>The mesh data, or null if the group is not found.</returns>
+    /// <exception cref="NotSupportedException">Thrown if the group has too many vertices.</exception>
+    public MeshData? ReadMesh(string groupName)
     {
         ObjectDisposedException.ThrowIf(this._isDisposed, this);
 
@@ -212,7 +216,7 @@ public sealed class ObjReader : IDisposable
         return result;
     }
 
-    private Mesh CreateMesh(List<(int positionIndex, int? texCoordIndex, int? normalIndex)> groupData)
+    private MeshData CreateMesh(List<(int positionIndex, int? texCoordIndex, int? normalIndex)> groupData)
     {
         var uniqueVertices = new Dictionary<(int, int?, int?), int>();
         var positions = new List<Vector3>();
@@ -235,13 +239,16 @@ public sealed class ObjReader : IDisposable
             indices.Add(index);
         }
 
-        var meshData = new BasicMeshData(
+        if (positions.Count > MaxVertices)
+        {
+            throw new NotSupportedException($"A group has {positions.Count} vertices. The maximum is {MaxVertices}.");
+        }
+
+        return new BasicMeshData(
             indices.Select(i => (ushort)i).ToArray(),
             positions.ToArray(),
             normals.Count > 0 ? normals.ToArray() : null,
             texCoords.Count > 0 ? texCoords.ToArray() : null
         );
-
-        return new Mesh(meshData);
     }
 }

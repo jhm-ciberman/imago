@@ -80,7 +80,7 @@ internal sealed class BasicAnimationGame : Game
         foxMaterial.PixelPerfectShadows = false;
 
         using var foxReader = new GltfReader(Path.Combine(assetsDir, "fox.gltf"));
-        var foxPrefab = foxReader.ReadScene();
+        var foxPrefab = new ModelPrefab(foxReader.ReadModel());
         var foxAnimations = foxReader.ReadAnimations();
 
         this._players = new AnimationPlayer[3];

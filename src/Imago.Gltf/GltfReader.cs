@@ -11,10 +11,10 @@ using static glTFLoader.Schema.AnimationSampler;
 namespace Imago.Gltf;
 
 /// <summary>
-/// Reads scenes, meshes and animations from a glTF 2.0 file.
+/// Reads models, meshes and animations from a glTF 2.0 file. It does not use the GPU.
 /// </summary>
 /// <remarks>
-/// Only what you read is loaded. The results belong to the caller and keep working after the reader is disposed.
+/// The results keep working after the reader is disposed.
 /// </remarks>
 public sealed class GltfReader : IDisposable
 {
@@ -33,10 +33,13 @@ public sealed class GltfReader : IDisposable
     /// </summary>
     public IReadOnlyList<string> AnimationNames => this._animationNames;
 
+    private const int MaxVertices = ushort.MaxValue + 1;
+
     private readonly string _path;
     private readonly glTFLoader.Schema.Gltf _model;
     private readonly GltfBuffer?[] _buffersCache;
     private readonly Dictionary<int, GltfAccessor> _accessorsCache = new();
+    private readonly GltfNodeInfo[] _nodes;
     private readonly GltfNodeInfo[] _scenes;
     private readonly string[] _animationNames;
     private bool _isDisposed;
@@ -50,6 +53,7 @@ public sealed class GltfReader : IDisposable
         this._path = path;
         this._model = Interface.LoadModel(path);
         this._buffersCache = new GltfBuffer[this._model.Buffers?.Length ?? 0];
+        this._nodes = this.CreateNodes();
         this._scenes = this.CreateScenes();
 
         this._animationNames = new string[this._model.Animations?.Length ?? 0];
@@ -64,18 +68,21 @@ public sealed class GltfReader : IDisposable
     /// </summary>
     /// <param name="sceneName">The name of the scene. If null, the default scene is used.</param>
     /// <param name="nodeName">The name of the node to use as the root. If null, the whole scene is read.</param>
-    /// <returns>The scene. The caller owns it.</returns>
+    /// <returns>The root node of the model.</returns>
     /// <exception cref="KeyNotFoundException">Thrown if the scene or the node is not found.</exception>
-    public GltfScene ReadScene(string? sceneName = null, string? nodeName = null)
+    /// <exception cref="InvalidOperationException">Thrown if a skin uses a joint that is outside the node.</exception>
+    /// <exception cref="NotSupportedException">Thrown if a mesh has too many vertices.</exception>
+    public NodeData ReadModel(string? sceneName = null, string? nodeName = null)
     {
         ObjectDisposedException.ThrowIf(this._isDisposed, this);
 
         GltfNodeInfo root = this.FindNode(sceneName, nodeName);
-        var meshes = new Dictionary<int, Mesh[]>();
-        var skins = new Dictionary<int, GltfSkinInfo>();
-        this.ReadNodeResources(root, meshes, skins);
+        var nodes = new Dictionary<GltfNodeInfo, NodeData>();
+        var meshes = new Dictionary<int, MeshData[]>();
+        NodeData model = this.CreateModel(root, nodes, meshes);
+        this.AddSkins(nodes);
 
-        return new GltfScene(root, meshes, skins);
+        return model;
     }
 
     /// <summary>
@@ -84,11 +91,12 @@ public sealed class GltfReader : IDisposable
     /// <param name="sceneName">The name of the scene. If null, the default scene is used.</param>
     /// <param name="nodeName">The name of the node. If null, the scene root is used.</param>
     /// <param name="index">The index of the mesh in the node, for nodes that have more than one.</param>
-    /// <returns>The mesh. The caller owns it.</returns>
+    /// <returns>The mesh data.</returns>
     /// <exception cref="KeyNotFoundException">Thrown if the scene or the node is not found.</exception>
     /// <exception cref="InvalidOperationException">Thrown if the node has no mesh.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown if the node has no mesh at the given index.</exception>
-    public Mesh ReadMesh(string? sceneName = null, string? nodeName = null, int index = 0)
+    /// <exception cref="NotSupportedException">Thrown if the mesh has too many vertices.</exception>
+    public MeshData ReadMesh(string? sceneName = null, string? nodeName = null, int index = 0)
     {
         ObjectDisposedException.ThrowIf(this._isDisposed, this);
 
@@ -102,7 +110,7 @@ public sealed class GltfReader : IDisposable
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, primitives.Length);
 
-        return new Mesh(this.GetPrimitiveData(primitives[index]));
+        return this.GetPrimitiveData(primitives[index]);
     }
 
     /// <summary>
@@ -170,25 +178,40 @@ public sealed class GltfReader : IDisposable
             : scene.Find(nodeName) ?? throw new KeyNotFoundException($"Could not find node with name {nodeName}");
     }
 
-    private void ReadNodeResources(GltfNodeInfo node, Dictionary<int, Mesh[]> meshes, Dictionary<int, GltfSkinInfo> skins)
+    private NodeData CreateModel(GltfNodeInfo node, Dictionary<GltfNodeInfo, NodeData> nodes, Dictionary<int, MeshData[]> meshes)
     {
-        if (node.MeshIndex is int meshIndex && !meshes.ContainsKey(meshIndex))
+        var model = new NodeData
         {
-            meshes.Add(meshIndex, this.GetMeshes(meshIndex));
-        }
+            Name = node.Name,
+            Position = node.Position,
+            Rotation = node.Rotation,
+            Scale = node.Scale,
+        };
+        nodes.Add(node, model);
 
-        if (node.SkinIndex is int skinIndex && !skins.ContainsKey(skinIndex))
+        if (node.MeshIndex is int meshIndex)
         {
-            skins.Add(skinIndex, this.GetSkin(skinIndex));
+            if (!meshes.TryGetValue(meshIndex, out MeshData[]? primitives))
+            {
+                primitives = this.GetMeshes(meshIndex);
+                meshes.Add(meshIndex, primitives);
+            }
+
+            foreach (MeshData primitive in primitives)
+            {
+                model.Meshes.Add(primitive);
+            }
         }
 
         foreach (GltfNodeInfo child in node.Children)
         {
-            this.ReadNodeResources(child, meshes, skins);
+            model.Children.Add(this.CreateModel(child, nodes, meshes));
         }
+
+        return model;
     }
 
-    private GltfNodeInfo[] CreateScenes()
+    private GltfNodeInfo[] CreateNodes()
     {
         var nodes = new GltfNodeInfo[this._model.Nodes?.Length ?? 0];
         for (int i = 0; i < nodes.Length; i++)
@@ -204,6 +227,11 @@ public sealed class GltfReader : IDisposable
             }
         }
 
+        return nodes;
+    }
+
+    private GltfNodeInfo[] CreateScenes()
+    {
         var scenes = new GltfNodeInfo[this._model.Scenes?.Length ?? 0];
         for (int i = 0; i < scenes.Length; i++)
         {
@@ -212,7 +240,7 @@ public sealed class GltfReader : IDisposable
 
             foreach (int node in data.Nodes ?? Array.Empty<int>())
             {
-                scenes[i].Add(nodes[node]);
+                scenes[i].Add(this._nodes[node]);
             }
         }
 
@@ -331,7 +359,27 @@ public sealed class GltfReader : IDisposable
         return InterpolationMode.Linear;
     }
 
-    private GltfSkinInfo GetSkin(int index)
+    private void AddSkins(Dictionary<GltfNodeInfo, NodeData> nodes)
+    {
+        var skins = new Dictionary<int, SkinData>();
+        foreach (var (node, model) in nodes)
+        {
+            if (node.SkinIndex is not int skinIndex)
+            {
+                continue;
+            }
+
+            if (!skins.TryGetValue(skinIndex, out SkinData? skin))
+            {
+                skin = this.GetSkin(skinIndex, nodes);
+                skins.Add(skinIndex, skin);
+            }
+
+            model.Skin = skin;
+        }
+    }
+
+    private SkinData GetSkin(int index, Dictionary<GltfNodeInfo, NodeData> nodes)
     {
         var data = this._model.Skins[index];
 
@@ -341,25 +389,28 @@ public sealed class GltfReader : IDisposable
             ? GltfBufferViewZeroed.Instance.ReadMatrix4x4Array(0, data.Joints.Length)
             : this.GetAccessor(matricesIndex.Value).AsMatrix4x4();
 
-        string[] joints = new string[data.Joints.Length];
+        var joints = new NodeData[data.Joints.Length];
         for (int i = 0; i < joints.Length; i++)
         {
-            joints[i] = this.GetNodeName(data.Joints[i]);
+            GltfNodeInfo joint = this._nodes[data.Joints[i]];
+            joints[i] = nodes.GetValueOrDefault(joint)
+                ?? throw new InvalidOperationException($"The joint {joint.Name} is outside the node that was read.");
         }
 
-        string? root = data.Skeleton.HasValue ? this.GetNodeName(data.Skeleton.Value) : null;
-
-        return new GltfSkinInfo(matrices, joints, root);
+        return new SkinData(joints, matrices)
+        {
+            Root = data.Skeleton.HasValue ? nodes.GetValueOrDefault(this._nodes[data.Skeleton.Value]) : null,
+        };
     }
 
-    private Mesh[] GetMeshes(int index)
+    private MeshData[] GetMeshes(int index)
     {
         var mesh = this._model.Meshes[index];
-        var primitives = new Mesh[mesh.Primitives.Length];
+        var primitives = new MeshData[mesh.Primitives.Length];
 
         for (int i = 0; i < primitives.Length; i++)
         {
-            primitives[i] = new Mesh(this.GetPrimitiveData(mesh.Primitives[i]));
+            primitives[i] = this.GetPrimitiveData(mesh.Primitives[i]);
         }
 
         return primitives;
@@ -373,6 +424,10 @@ public sealed class GltfReader : IDisposable
         var positionAccessor = this.GetPrimitiveAttributeAccessor(attributes, "POSITION");
         Debug.Assert(positionAccessor != null);
         var positions = positionAccessor.AsVector3Array();
+        if (positions.Length > MaxVertices)
+        {
+            throw new NotSupportedException($"A mesh in {this._path} has {positions.Length} vertices. The maximum is {MaxVertices}.");
+        }
 
         var texCoordAccessor = this.GetPrimitiveAttributeAccessor(attributes, "TEXCOORD_0");
         var texCoords = texCoordAccessor?.AsVector2Array();
