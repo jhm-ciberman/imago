@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Imago.Scenarios;
 
@@ -20,8 +21,8 @@ public static class LiveScenarioExtensions
     /// </summary>
     /// <remarks>
     /// The address is written to the log. It uses a free port, or the one in the <c>--port</c> command line argument.
-    /// Commands use the scenario as <c>game</c>, and keep their variables and usings for the next commands. The
-    /// process exits after 5 minutes without a command, or when one command takes more than 90 seconds.
+    /// Commands use the scenario as <c>game</c>, and keep their variables and usings for the next commands. A
+    /// <c>#load</c> line runs a script file, with a path relative to the current directory. The process exits after 5 minutes without a command, or when one command takes more than 90 seconds.
     /// </remarks>
     /// <typeparam name="TScenario">The type of the scenario.</typeparam>
     /// <param name="scenario">The running scenario.</param>
@@ -34,6 +35,8 @@ public static class LiveScenarioExtensions
     {
         using var server = new CommandServer(ReadPort(Environment.GetCommandLineArgs()));
         var runner = await CommandRunner.Create(scenario, usings);
+
+        // Imago.Mcp reads this line to know that the application is ready.
         scenario.Log($"live on {server.Url}, screenshots in {scenario.OutputDirectory}");
 
         while (true)
@@ -45,12 +48,13 @@ public static class LiveScenarioExtensions
 
             if (command.Text.Trim() == QuitCommand)
             {
-                command.Answer("bye", isError: false);
+                command.Answer("bye", isError: false, screenshots: []);
                 return;
             }
 
+            int oldScreenshotCount = scenario.Screenshots.Count;
             var result = await runner.Run(command.Text);
-            command.Answer(result.Output, result.IsError);
+            command.Answer(result.Output, result.IsError, scenario.Screenshots.Skip(oldScreenshotCount));
         }
     }
 

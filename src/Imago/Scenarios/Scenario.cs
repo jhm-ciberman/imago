@@ -50,6 +50,11 @@ public abstract class Scenario : IDisposable
     public string OutputDirectory => this.Host.OutputDirectory;
 
     /// <summary>
+    /// Gets the paths of the screenshots, in the order they were captured.
+    /// </summary>
+    public IReadOnlyList<string> Screenshots => this._shots;
+
+    /// <summary>
     /// Gets the application being driven.
     /// </summary>
     /// <exception cref="InvalidOperationException">Thrown when no run is in progress.</exception>
@@ -225,8 +230,9 @@ public abstract class Scenario : IDisposable
 
         using var image = this._capturer!.Capture(this.App.Stage, includeUi: includeUi);
         string fileName = $"{this._shots.Count:D2}_{label.Slug()}.png";
-        image.SaveAsPng(Path.Combine(this.OutputDirectory, fileName));
-        this._shots.Add(fileName);
+        string path = Path.Combine(this.OutputDirectory, fileName);
+        image.SaveAsPng(path);
+        this._shots.Add(path);
         this.Log($"captured {fileName}");
     }
 

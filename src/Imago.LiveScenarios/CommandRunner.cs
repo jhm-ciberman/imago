@@ -1,8 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using Imago.Scenarios;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Scripting;
 using Microsoft.CodeAnalysis.CSharp.Scripting.Hosting;
 using Microsoft.CodeAnalysis.Scripting;
@@ -29,6 +31,9 @@ internal readonly record struct CommandResult(string Output, bool IsError);
 /// </summary>
 internal sealed class CommandRunner
 {
+    private const string ScriptFrameMark = ".csx:line ";
+    private const string NotAwaitedWarningId = "CS4014";
+
     private static readonly string[] CommonUsings =
     [
         "System",
@@ -63,7 +68,11 @@ internal sealed class CommandRunner
 
         var options = ScriptOptions.Default
             .WithReferences(assemblies.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-            .WithImports(CommonUsings.Concat(usings));
+            .WithImports(CommonUsings.Concat(usings))
+            .WithFilePath("command.csx")
+            .WithSourceResolver(new SourceFileResolver(searchPaths: [], baseDirectory: Environment.CurrentDirectory))
+            .WithFileEncoding(Encoding.UTF8)
+            .WithEmitDebugInformation(true);
 
         var globals = new CommandGlobals<TScenario>(scenario);
         return new CommandRunner(await CSharpScript.RunAsync<object>("var game = Game;", options, globals));
@@ -84,9 +93,18 @@ internal sealed class CommandRunner
         {
             this._state = await this._state.ContinueWithAsync<object>(command, catchException: _ => true);
 
+            // Work that is not awaited continues during the next commands, and its errors are lost.
+            foreach (var diagnostic in this._state.Script.GetCompilation().GetDiagnostics())
+            {
+                if (diagnostic.Id == NotAwaitedWarningId)
+                {
+                    output.WriteLine(diagnostic);
+                }
+            }
+
             if (this._state.Exception is Exception exception)
             {
-                output.WriteLine($"{exception.GetType().Name}: {exception.Message}");
+                WriteException(output, exception);
                 return new CommandResult(output.ToString(), IsError: true);
             }
 
@@ -105,5 +123,27 @@ internal sealed class CommandRunner
         {
             Console.SetOut(console);
         }
+    }
+
+    private static void WriteException(TextWriter output, Exception exception)
+    {
+        output.WriteLine($"{exception.GetType().Name}: {exception.Message}");
+        output.WriteLine(GetStackTraceInsideCommand(exception));
+
+        if (exception.InnerException is Exception innerException)
+        {
+            output.Write("Caused by ");
+            WriteException(output, innerException);
+        }
+    }
+
+    // The frames below the command are the ones that run it, so they say nothing about the error.
+    private static string GetStackTraceInsideCommand(Exception exception)
+    {
+        string[] frames = (exception.StackTrace ?? string.Empty).Split(Environment.NewLine);
+        int commandFrame = Array.FindLastIndex(frames, frame => frame.Contains(ScriptFrameMark));
+        return commandFrame < 0
+            ? string.Join(Environment.NewLine, frames)
+            : string.Join(Environment.NewLine, frames.Take(commandFrame + 1));
     }
 }

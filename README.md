@@ -22,6 +22,7 @@ I built Imago for my game Medieval Life over several years. I'm extracting it so
 - **In-game developer console** with commands, autocomplete, and history. Attribute-based command registration. One line to add it to your game.
 - **Scripted screenshots** with scenarios: drive the game from a script, headless, with real mouse and keyboard input, and save what it shows.
 - **Live scenarios**: keep the game open and send it C# commands over HTTP, one at a time.
+- **MCP server for coding agents**: Claude Code or Codex can open your game, run C# in it, and see the screenshots. See [Testing with Coding Agents](docs/coding-agents.md).
 
 ## Platforms
 
@@ -46,6 +47,7 @@ Projects:
 - **Imago.DearImGui**: a layer that draws Dear ImGui windows on top of the game, for debug UI.
 - **Imago.DevConsole**: the in-game developer console, built on the Imago UI.
 - **Imago.LiveScenarios**: runs C# commands in a scenario while it is open. For development tools only.
+- **Imago.Mcp**: the MCP server for coding agents. It opens the scenarios project of a game and sends it C# commands.
 - **Imago.Generators**: compile-time Roslyn source generators used internally.
 ## Requirements
 

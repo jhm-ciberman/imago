@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -120,8 +121,15 @@ internal sealed class CommandServer : IDisposable
         /// </summary>
         /// <param name="text">The text of the answer.</param>
         /// <param name="isError">Whether the command failed.</param>
-        public void Answer(string text, bool isError)
+        /// <param name="screenshots">The paths of the screenshots that the command captured.</param>
+        public void Answer(string text, bool isError, IEnumerable<string> screenshots)
         {
+            foreach (string path in screenshots)
+            {
+                // Headers only allow ASCII.
+                this._response.AppendHeader("Screenshot", Uri.EscapeDataString(path));
+            }
+
             this._response.StatusCode = (int)(isError ? HttpStatusCode.BadRequest : HttpStatusCode.OK);
             this._response.ContentType = "text/plain; charset=utf-8";
 

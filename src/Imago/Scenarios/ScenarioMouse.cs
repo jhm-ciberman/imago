@@ -16,10 +16,10 @@ public sealed class ScenarioMouse
     private const int DragSteps = 10;
 
     /// <summary>
-    /// The frames to wait after a move before pressing or releasing. After one frame, the game can still act on
-    /// what was under the old position.
+    /// The frames that the game needs to see what is under a new position. The GUI is known after one frame, the 3D
+    /// object after two, and the view models use it in the third.
     /// </summary>
-    private const int HoverFrames = 2;
+    private const int HoverFrames = 3;
 
     private readonly Scenario _scenario;
 
@@ -43,6 +43,17 @@ public sealed class ScenarioMouse
     }
 
     /// <summary>
+    /// Moves the mouse to the given position and waits until the game sees what is under it.
+    /// </summary>
+    /// <param name="position">The new position, in window pixels.</param>
+    /// <returns>A task that completes once the game has seen what is under the mouse.</returns>
+    public Task Hover(Vector2 position)
+    {
+        this.Move(position);
+        return this._scenario.Wait(HoverFrames);
+    }
+
+    /// <summary>
     /// Moves the mouse to the given position and clicks there.
     /// </summary>
     /// <param name="position">The position to click, in window pixels.</param>
@@ -50,8 +61,7 @@ public sealed class ScenarioMouse
     /// <returns>A task that completes once the button has been released.</returns>
     public async Task Click(Vector2 position, MouseButton button = MouseButton.Left)
     {
-        this.Move(position);
-        await this._scenario.Wait(HoverFrames);
+        await this.Hover(position);
         await this.Down(button);
         await this.Up(button);
     }
@@ -87,8 +97,7 @@ public sealed class ScenarioMouse
     /// <returns>A task that completes once the button has been released.</returns>
     public async Task Drag(Vector2 from, Vector2 to, MouseButton button = MouseButton.Left)
     {
-        this.Move(from);
-        await this._scenario.Wait(HoverFrames);
+        await this.Hover(from);
         await this.Down(button);
 
         for (int i = 1; i <= DragSteps; i++)
