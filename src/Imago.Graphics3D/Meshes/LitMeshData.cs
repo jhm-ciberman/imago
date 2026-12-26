@@ -35,7 +35,7 @@ public class LitMeshData : BasicMeshData
     }
 
     /// <inheritdoc/>
-    protected override void Validate()
+    public override void Validate()
     {
         base.Validate();
         Guard.HasSizeEqualTo(this.Lights, this.Positions.Length);
