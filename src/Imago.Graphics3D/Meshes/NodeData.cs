@@ -19,7 +19,7 @@ public sealed class SkinData
     public IReadOnlyList<Matrix4x4> InverseBindMatrices { get; }
 
     /// <summary>
-    /// Gets or sets the root node of the skeleton, or null if it is not specified.
+    /// Gets or sets the root node of the skeleton, or null if the model has none.
     /// </summary>
     public NodeData? Root { get; set; }
 

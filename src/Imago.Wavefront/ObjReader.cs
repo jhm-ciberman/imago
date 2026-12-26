@@ -23,6 +23,7 @@ public sealed class ObjReader : IDisposable
 
     private const int MaxVertices = ushort.MaxValue + 1;
 
+    private readonly string _path;
     private readonly List<Vector3> _positions = new List<Vector3>();
     private readonly List<Vector3> _normals = new List<Vector3>();
     private readonly List<Vector2> _texCoords = new List<Vector2>();
@@ -37,6 +38,8 @@ public sealed class ObjReader : IDisposable
     /// <param name="path">The path to the OBJ file.</param>
     public ObjReader(string path)
     {
+        this._path = path;
+
         using (var reader = new StreamReader(path))
         {
             string? line;
@@ -241,7 +244,7 @@ public sealed class ObjReader : IDisposable
 
         if (positions.Count > MaxVertices)
         {
-            throw new NotSupportedException($"A group has {positions.Count} vertices. The maximum is {MaxVertices}.");
+            throw new NotSupportedException($"A group in {this._path} has {positions.Count} vertices. The maximum is {MaxVertices}.");
         }
 
         return new BasicMeshData(

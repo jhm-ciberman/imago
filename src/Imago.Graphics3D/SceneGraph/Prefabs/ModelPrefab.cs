@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Imago.Graphics3D.Meshes;
 using Imago.Graphics3D.SceneGraph.Nodes;
 
@@ -19,6 +18,7 @@ public sealed class ModelPrefab : IInstantiable, IDisposable
     /// Initializes a new instance of the <see cref="ModelPrefab"/> class and uploads the meshes of the model to the GPU.
     /// </summary>
     /// <param name="data">The root node of the model. Do not change the model after this.</param>
+    /// <exception cref="ArgumentException">Thrown if a mesh of the model has no indices.</exception>
     public ModelPrefab(NodeData data)
     {
         this._data = data;
@@ -128,6 +128,6 @@ public sealed class ModelPrefab : IInstantiable, IDisposable
                 ?? throw new InvalidOperationException($"The joint {joint.Name} is not part of the model.");
         }
 
-        return new Skeleton(joints, skin.InverseBindMatrices.ToArray());
+        return new Skeleton(joints, skin.InverseBindMatrices);
     }
 }
