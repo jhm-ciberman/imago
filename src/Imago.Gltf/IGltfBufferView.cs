@@ -37,6 +37,14 @@ internal interface IGltfBufferView
     /// <returns>An array of <see cref="ushort"/>.</returns>
     public ushort[] ReadUShortArray(int offset, int count);
     /// <summary>
+    /// Reads an array of groups of 4 bytes from the buffer view.
+    /// </summary>
+    /// <param name="offset">The byte offset within the buffer view from which to start reading.</param>
+    /// <param name="count">The number of groups to read.</param>
+    /// <returns>An array of <see cref="Vector4UShort"/>, one for each group.</returns>
+    public Vector4UShort[] ReadByte4Array(int offset, int count);
+
+    /// <summary>
     /// Reads an array of <see cref="Vector4UShort"/> from the buffer view.
     /// </summary>
     /// <param name="offset">The byte offset within the buffer view from which to start reading.</param>

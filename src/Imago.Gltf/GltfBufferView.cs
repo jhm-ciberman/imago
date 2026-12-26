@@ -29,8 +29,13 @@ internal class GltfBufferView : IGltfBufferView
 
     private T[] Read<T>(int offset, int count, Func<int, T> reader) where T : struct
     {
+        return this.Read(offset, count, Marshal.SizeOf<T>(), reader);
+    }
+
+    private T[] Read<T>(int offset, int count, int size, Func<int, T> reader) where T : struct
+    {
         var arr = new T[count];
-        var stride = this._byteStride == 0 ? Marshal.SizeOf<T>() : this._byteStride;
+        var stride = this._byteStride == 0 ? size : this._byteStride;
         int finalOffset = offset + this._byteOffset;
         for (int i = 0; i < count; i++)
         {
@@ -81,6 +86,12 @@ internal class GltfBufferView : IGltfBufferView
     public Vector4UShort[] ReadUShort4Array(int offset, int count)
     {
         return this.Read<Vector4UShort>(offset, count, this._buffer.ReadUShort4);
+    }
+
+    /// <inheritdoc/>
+    public Vector4UShort[] ReadByte4Array(int offset, int count)
+    {
+        return this.Read(offset, count, size: 4, this._buffer.ReadByte4);
     }
 
     /// <summary>

@@ -21,7 +21,7 @@ public sealed class GltfReader : IDisposable
     /// <summary>
     /// Gets the default scene of the file.
     /// </summary>
-    public GltfNodeInfo Scene => this._scenes[0];
+    public GltfNodeInfo Scene => this._scenes[this._model.Scene ?? 0];
 
     /// <summary>
     /// Gets all the scenes of the file.
@@ -71,7 +71,7 @@ public sealed class GltfReader : IDisposable
     /// <returns>The root node of the model.</returns>
     /// <exception cref="KeyNotFoundException">Thrown if the scene or the node is not found.</exception>
     /// <exception cref="InvalidOperationException">Thrown if a skin uses a joint that is outside the node.</exception>
-    /// <exception cref="NotSupportedException">Thrown if a mesh has too many vertices.</exception>
+    /// <exception cref="NotSupportedException">Thrown if a mesh has too many vertices, or if it uses a glTF feature that is not supported.</exception>
     public NodeData ReadModel(string? sceneName = null, string? nodeName = null)
     {
         ObjectDisposedException.ThrowIf(this._isDisposed, this);
@@ -95,7 +95,7 @@ public sealed class GltfReader : IDisposable
     /// <exception cref="KeyNotFoundException">Thrown if the scene or the node is not found.</exception>
     /// <exception cref="InvalidOperationException">Thrown if the node has no mesh.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown if the node has no mesh at the given index.</exception>
-    /// <exception cref="NotSupportedException">Thrown if the mesh has too many vertices.</exception>
+    /// <exception cref="NotSupportedException">Thrown if the mesh has too many vertices, or if it uses a glTF feature that is not supported.</exception>
     public MeshData ReadMesh(string? sceneName = null, string? nodeName = null, int index = 0)
     {
         ObjectDisposedException.ThrowIf(this._isDisposed, this);
@@ -120,6 +120,7 @@ public sealed class GltfReader : IDisposable
     /// <returns>The animation.</returns>
     /// <exception cref="KeyNotFoundException">Thrown if the animation is not found.</exception>
     /// <exception cref="InvalidOperationException">Thrown if the name is null and the file has no animations.</exception>
+    /// <exception cref="NotSupportedException">Thrown if the animation moves something that is not supported, like morph targets.</exception>
     public Animation ReadAnimation(string? name = null)
     {
         ObjectDisposedException.ThrowIf(this._isDisposed, this);
@@ -147,6 +148,7 @@ public sealed class GltfReader : IDisposable
     /// Reads all the animations of the file.
     /// </summary>
     /// <returns>The animations, in the order of <see cref="AnimationNames"/>.</returns>
+    /// <exception cref="NotSupportedException">Thrown if an animation moves something that is not supported, like morph targets.</exception>
     public IReadOnlyList<Animation> ReadAnimations()
     {
         ObjectDisposedException.ThrowIf(this._isDisposed, this);
@@ -341,7 +343,7 @@ public sealed class GltfReader : IDisposable
             return new ScaleChannel(targetName, input, output.AsVector3Array(), type);
         }
 
-        throw new System.NotImplementedException();
+        throw new NotSupportedException($"Animations of {path} are not supported.");
     }
 
     private static InterpolationMode ToInterpolationMode(InterpolationEnum interpolation)
@@ -418,6 +420,11 @@ public sealed class GltfReader : IDisposable
 
     private MeshData GetPrimitiveData(glTFLoader.Schema.MeshPrimitive data)
     {
+        if (data.Mode != glTFLoader.Schema.MeshPrimitive.ModeEnum.TRIANGLES)
+        {
+            throw new NotSupportedException($"A mesh in {this._path} is made of {data.Mode}. Only TRIANGLES are supported.");
+        }
+
         var indicesAccessor = data.Indices.HasValue ? this.GetAccessor(data.Indices.Value) : null;
         var attributes = data.Attributes;
 
@@ -468,6 +475,11 @@ public sealed class GltfReader : IDisposable
         if (!this._accessorsCache.TryGetValue(index, out GltfAccessor? accessor))
         {
             var data = this._model.Accessors[index];
+            if (data.Sparse != null)
+            {
+                throw new NotSupportedException($"{this._path} has sparse data. It is not supported.");
+            }
+
             var bufferView = this.GetBufferView(data.BufferView);
             accessor = new GltfAccessor(bufferView, data.ByteOffset, data.Count, data.ComponentType, data.Type, data.Normalized);
             this._accessorsCache.Add(index, accessor);

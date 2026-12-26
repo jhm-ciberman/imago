@@ -50,6 +50,12 @@ internal class GltfBufferViewZeroed : IGltfBufferView
     }
 
     /// <inheritdoc/>
+    public Vector4UShort[] ReadByte4Array(int offset, int count)
+    {
+        return new Vector4UShort[count];
+    }
+
+    /// <inheritdoc/>
     public uint[] ReadUIntArray(int offset, int count)
     {
         return new uint[count];

@@ -33,18 +33,19 @@ public class Vector3Sampler : SamplerBase<Vector3>
     /// Performs cubic spline interpolation between two Vector3 values.
     /// </summary>
     /// <param name="prevValue">The previous Vector3 value.</param>
-    /// <param name="prevTangent">The tangent at the previous keyframe.</param>
+    /// <param name="prevTangent">The out tangent at the previous keyframe, in units per second.</param>
     /// <param name="nextValue">The next Vector3 value.</param>
-    /// <param name="nextTangent">The tangent at the next keyframe.</param>
+    /// <param name="nextTangent">The in tangent at the next keyframe, in units per second.</param>
+    /// <param name="duration">The seconds between the two keyframes.</param>
     /// <param name="t">The interpolation factor.</param>
     /// <returns>The interpolated Vector3.</returns>
-    protected override Vector3 CubicSpline(Vector3 prevValue, Vector3 prevTangent, Vector3 nextValue, Vector3 nextTangent, float t)
+    protected override Vector3 CubicSpline(Vector3 prevValue, Vector3 prevTangent, Vector3 nextValue, Vector3 nextTangent, float duration, float t)
     {
         var t2 = t * t;
         var t3 = t2 * t;
         return (2f * t3 - 3f * t2 + 1f) * prevValue
-                + (t3 - 2f * t2 + t) * prevTangent
+                + duration * (t3 - 2f * t2 + t) * prevTangent
                 + (-2f * t3 + 3f * t2) * nextValue
-                + (t3 - t2) * nextTangent;
+                + duration * (t3 - t2) * nextTangent;
     }
 }

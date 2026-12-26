@@ -33,23 +33,21 @@ public class QuaternionSampler : SamplerBase<Quaternion>
     /// Performs cubic spline interpolation between two quaternion values.
     /// </summary>
     /// <param name="prevValue">The previous quaternion value.</param>
-    /// <param name="prevTangent">The tangent at the previous keyframe.</param>
+    /// <param name="prevTangent">The out tangent at the previous keyframe, in units per second.</param>
     /// <param name="nextValue">The next quaternion value.</param>
-    /// <param name="nextTangent">The tangent at the next keyframe.</param>
+    /// <param name="nextTangent">The in tangent at the next keyframe, in units per second.</param>
+    /// <param name="duration">The seconds between the two keyframes.</param>
     /// <param name="t">The interpolation factor.</param>
     /// <returns>The interpolated quaternion.</returns>
-    protected override Quaternion CubicSpline(Quaternion prevValue, Quaternion prevTangent, Quaternion nextValue, Quaternion nextTangent, float t)
+    protected override Quaternion CubicSpline(Quaternion prevValue, Quaternion prevTangent, Quaternion nextValue, Quaternion nextTangent, float duration, float t)
     {
-        // first calculate the new "t" value using spline interpolation
-        // (probably there is a more efficient way to do this, but I don't care as long as it works)
         var t2 = t * t;
         var t3 = t2 * t;
-        var newT = (2f * t3 - 3f * t2 + 1f) * t
-                + (t3 - 2f * t2 + t) * (1f / 6f)
-                + (-2f * t3 + 3f * t2) * (1f / 2f)
-                + t3 * (1f / 6f);
+        var value = prevValue * (2f * t3 - 3f * t2 + 1f)
+                + prevTangent * (duration * (t3 - 2f * t2 + t))
+                + nextValue * (-2f * t3 + 3f * t2)
+                + nextTangent * (duration * (t3 - t2));
 
-        // then calculate the new quaternion using spherical linear interpolation
-        return Quaternion.Slerp(prevValue, nextValue, newT);
+        return Quaternion.Normalize(value);
     }
 }

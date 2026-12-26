@@ -16,7 +16,7 @@ public abstract class SamplerBase<T> where T : struct
     /// <summary>
     /// Gets the array of raw values for this sampler.
     /// For step and linear each time has only one value, (values.Length == times.Length)
-    /// For cubic spline each time has tree values: in tangent, value, out tangent (values.Length == times.Length * 3)
+    /// For cubic spline each time has three values: in tangent, value, out tangent (values.Length == times.Length * 3)
     /// </summary>
     public T[] Values { get; }
 
@@ -72,12 +72,13 @@ public abstract class SamplerBase<T> where T : struct
     /// Interpolates the value at the given time using cubic spline interpolation.
     /// </summary>
     /// <param name="prevValue">The value at the previous time.</param>
-    /// <param name="prevTangent">The tangent at the previous time.</param>
+    /// <param name="prevTangent">The out tangent at the previous time, in units per second.</param>
     /// <param name="nextValue">The value at the next time.</param>
-    /// <param name="nextTangent">The tangent at the next time.</param>
+    /// <param name="nextTangent">The in tangent at the next time, in units per second.</param>
+    /// <param name="duration">The seconds between the previous and the next time.</param>
     /// <param name="t">The interpolation factor, between 0 and 1.</param>
     /// <returns>The interpolated value.</returns>
-    protected abstract T CubicSpline(T prevValue, T prevTangent, T nextValue, T nextTangent, float t);
+    protected abstract T CubicSpline(T prevValue, T prevTangent, T nextValue, T nextTangent, float duration, float t);
 
     /// <summary>
     /// Samples the value at the given time.
@@ -93,28 +94,36 @@ public abstract class SamplerBase<T> where T : struct
 
         if (index == prevIndex)
         {
-            return this.Values[prevIndex];
+            return this.GetKeyframeValue(prevIndex);
         }
 
         var prevTime = this.Times[prevIndex];
         var nextTime = this.Times[index];
-        var prevValue = this.Values[prevIndex];
-        var nextValue = this.Values[index];
+        var prevValue = this.GetKeyframeValue(prevIndex);
+        var nextValue = this.GetKeyframeValue(index);
 
-        var t = (time - prevTime) / (nextTime - prevTime);
+        var duration = nextTime - prevTime;
+        var t = (time - prevTime) / duration;
 
         switch (this.Interpolation)
         {
             case InterpolationMode.Step:
-                return prevValue;
+                return t < 1f ? prevValue : nextValue;
             case InterpolationMode.Linear:
                 return this.Linear(prevValue, nextValue, t);
             case InterpolationMode.CubicSpline:
-                var prevTangent = this.Values[prevIndex + 1];
-                var nextTangent = this.Values[index + 1];
-                return this.CubicSpline(prevValue, prevTangent, nextValue, nextTangent, t);
+                var prevTangent = this.Values[prevIndex * 3 + 2];
+                var nextTangent = this.Values[index * 3];
+                return this.CubicSpline(prevValue, prevTangent, nextValue, nextTangent, duration, t);
             default:
                 throw new InvalidOperationException();
         }
+    }
+
+    private T GetKeyframeValue(int index)
+    {
+        return this.Interpolation == InterpolationMode.CubicSpline
+            ? this.Values[index * 3 + 1]
+            : this.Values[index];
     }
 }
