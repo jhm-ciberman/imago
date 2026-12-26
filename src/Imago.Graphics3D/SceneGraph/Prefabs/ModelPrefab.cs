@@ -10,7 +10,10 @@ namespace Imago.Graphics3D.SceneGraph.Prefabs;
 /// </summary>
 public sealed class ModelPrefab : IInstantiable, IDisposable
 {
-    private readonly NodeData _data;
+    /// <summary>
+    /// Gets the root node of the model used to create this prefab.
+    /// </summary>
+    public NodeData Data { get; }
 
     private readonly Dictionary<MeshData, Mesh> _meshes = new Dictionary<MeshData, Mesh>();
 
@@ -21,7 +24,7 @@ public sealed class ModelPrefab : IInstantiable, IDisposable
     /// <exception cref="ArgumentException">Thrown if a mesh of the model has no indices.</exception>
     public ModelPrefab(NodeData data)
     {
-        this._data = data;
+        this.Data = data;
         this.UploadMeshes(data);
     }
 
@@ -35,7 +38,7 @@ public sealed class ModelPrefab : IInstantiable, IDisposable
     {
         var nodes = new Dictionary<NodeData, Node3D>();
         var skinnedNodes = new List<(RenderNode3D Node, SkinData Skin)>();
-        Node3D root = this.CreateNode(this._data, nodes, skinnedNodes);
+        Node3D root = this.CreateNode(this.Data, nodes, skinnedNodes);
 
         // A joint can come after the mesh it moves, so skeletons need the whole tree.
         foreach (var (node, skin) in skinnedNodes)

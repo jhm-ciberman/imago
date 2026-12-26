@@ -61,6 +61,13 @@ public sealed class NodeData
     public Vector3 Scale { get; set; } = Vector3.One;
 
     /// <summary>
+    /// Gets the local transform of the node.
+    /// </summary>
+    public Matrix4x4 LocalMatrix => Matrix4x4.CreateScale(this.Scale)
+        * Matrix4x4.CreateFromQuaternion(this.Rotation)
+        * Matrix4x4.CreateTranslation(this.Position);
+
+    /// <summary>
     /// Gets the meshes of the node. Many nodes can use the same mesh.
     /// </summary>
     public IList<MeshData> Meshes { get; } = new List<MeshData>();

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Imago.Graphics3D.SceneGraph.Prefabs;
 
 namespace Imago.Graphics3D.Meshes;
 
@@ -227,12 +226,12 @@ public class PrimitiveMeshBuilder
     }
 
     /// <summary>
-    /// Builds a <see cref="MeshPrefab"/> from the accumulated geometry.
+    /// Builds a model with one mesh from the accumulated geometry.
     /// </summary>
-    /// <returns>The mesh prefab.</returns>
-    public MeshPrefab BuildPrefab()
+    /// <returns>The root node of the model.</returns>
+    public NodeData BuildModel()
     {
-        return new MeshPrefab(this.BuildMesh());
+        return new NodeData { Meshes = { this.BuildData() } };
     }
 
     /// <summary>
