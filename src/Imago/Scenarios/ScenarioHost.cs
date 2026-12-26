@@ -14,7 +14,8 @@ namespace Imago.Scenarios;
 internal sealed class ScenarioHost
 {
     private const GraphicsBackend DefaultBackend = GraphicsBackend.OpenGL;
-    private static readonly TimeSpan WatchdogTimeout = TimeSpan.FromMinutes(5.0);
+    private static readonly TimeSpan DefaultTimeLimit = TimeSpan.FromMinutes(5.0);
+    private static readonly Timer Watchdog = new(_ => ForceExit());
 
     private readonly LoopSynchronizationContext _loop = new();
 
@@ -70,7 +71,7 @@ internal sealed class ScenarioHost
             });
 
         var host = new ScenarioHost(outputDirectory);
-        StartWatchdog();
+        SetTimeLimit(DefaultTimeLimit);
 
         InputManager.UseVirtualInput = true;
 
@@ -127,6 +128,15 @@ internal sealed class ScenarioHost
         Support.Log.Default.LogInformation("Scenario: {Line}", message);
     }
 
+    /// <summary>
+    /// Sets how long the process can still run, counted from now. After that, it is forced to exit.
+    /// </summary>
+    /// <param name="timeLimit">The time the process can still run.</param>
+    public static void SetTimeLimit(TimeSpan timeLimit)
+    {
+        Watchdog.Change(timeLimit, Timeout.InfiniteTimeSpan);
+    }
+
     private static GraphicsBackend ReadBackend(string[] args)
     {
         int index = Array.IndexOf(args, "--backend");
@@ -143,19 +153,9 @@ internal sealed class ScenarioHost
         throw new ArgumentException($"--backend needs one of: {string.Join(", ", Enum.GetNames<GraphicsBackend>())}.");
     }
 
-    private static void StartWatchdog()
+    private static void ForceExit()
     {
-        var thread = new Thread(() =>
-        {
-            Thread.Sleep(WatchdogTimeout);
-            Console.Error.WriteLine($"Watchdog fired after {WatchdogTimeout.TotalSeconds:0}s. Forcing exit.");
-            Environment.Exit(124);
-        })
-        {
-            IsBackground = true,
-            Name = "scenario-watchdog",
-        };
-
-        thread.Start();
+        Console.Error.WriteLine("The scenario reached its time limit. Forcing exit.");
+        Environment.Exit(124);
     }
 }
