@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using System.Threading.Tasks;
 using NeoVeldrid;
@@ -10,6 +11,10 @@ namespace Imago.Scenarios;
 /// </summary>
 /// <remarks>
 /// Positions are in window pixels. Each awaited action finishes after the game has seen it.
+/// <para>
+/// When the game locks the mouse, for example to look around in first person, the mouse stays in one place. Then only
+/// <see cref="MoveBy"/> and the actions without a position work.
+/// </para>
 /// </remarks>
 public sealed class ScenarioMouse
 {
@@ -37,8 +42,17 @@ public sealed class ScenarioMouse
     /// Moves the mouse to the given position.
     /// </summary>
     /// <param name="position">The new position, in window pixels.</param>
+    /// <exception cref="InvalidOperationException">Thrown if the game has locked the mouse.</exception>
     public void Move(Vector2 position)
     {
+        if (this._scenario.App.Input.IsRelativeMouseMode)
+        {
+            throw new InvalidOperationException(
+                "The game has locked the mouse, so it cannot move to a position. " +
+                "Use Mouse.MoveBy(delta) to look around, and Mouse.Click() to click."
+            );
+        }
+
         this._scenario.App.Input.SetCursorPosition(position);
     }
 
@@ -47,10 +61,25 @@ public sealed class ScenarioMouse
     /// </summary>
     /// <param name="position">The new position, in window pixels.</param>
     /// <returns>A task that completes once the game has seen what is under the mouse.</returns>
+    /// <exception cref="InvalidOperationException">Thrown if the game has locked the mouse.</exception>
     public Task Hover(Vector2 position)
     {
         this.Move(position);
         return this._scenario.Wait(HoverFrames);
+    }
+
+    /// <summary>
+    /// Moves the mouse by the given distance. This also works while the game locks the mouse, for example to look
+    /// around.
+    /// </summary>
+    /// <param name="delta">The distance to move, in window pixels. Positive values go right and down.</param>
+    /// <returns>A task that completes once the game has seen what is under the mouse.</returns>
+    public Task MoveBy(Vector2 delta)
+    {
+        this._scenario.App.Input.QueueMouseMovement(delta);
+
+        // The movement is applied one frame later than a new position.
+        return this._scenario.Wait(HoverFrames + 1);
     }
 
     /// <summary>
@@ -59,9 +88,20 @@ public sealed class ScenarioMouse
     /// <param name="position">The position to click, in window pixels.</param>
     /// <param name="button">The button to click with.</param>
     /// <returns>A task that completes once the button has been released.</returns>
+    /// <exception cref="InvalidOperationException">Thrown if the game has locked the mouse.</exception>
     public async Task Click(Vector2 position, MouseButton button = MouseButton.Left)
     {
         await this.Hover(position);
+        await this.Click(button);
+    }
+
+    /// <summary>
+    /// Clicks at the current position.
+    /// </summary>
+    /// <param name="button">The button to click with.</param>
+    /// <returns>A task that completes once the button has been released.</returns>
+    public async Task Click(MouseButton button = MouseButton.Left)
+    {
         await this.Down(button);
         await this.Up(button);
     }
@@ -95,6 +135,7 @@ public sealed class ScenarioMouse
     /// <param name="to">The position to release at, in window pixels.</param>
     /// <param name="button">The button to drag with.</param>
     /// <returns>A task that completes once the button has been released.</returns>
+    /// <exception cref="InvalidOperationException">Thrown if the game has locked the mouse.</exception>
     public async Task Drag(Vector2 from, Vector2 to, MouseButton button = MouseButton.Left)
     {
         await this.Hover(from);

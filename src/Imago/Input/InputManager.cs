@@ -71,7 +71,8 @@ public class InputManager : IDisposable
     public float MouseScrollDelta { get; private set; }
 
     /// <summary>
-    /// Gets the complete input snapshot for the current frame.
+    /// Gets the complete input snapshot for the current frame. When <see cref="UseVirtualInput"/> is enabled, it has
+    /// only the virtual input.
     /// </summary>
     public InputSnapshot InputSnapshot { get; private set; }
 
@@ -98,6 +99,12 @@ public class InputManager : IDisposable
     private readonly List<char> _queuedCharacters = new();
 
     private float _queuedWheelDelta;
+
+    private Vector2 _queuedMouseMovement;
+
+    private Vector2 _virtualMouseDelta;
+
+    private readonly VirtualInputSnapshot _virtualSnapshot = new();
 
     private Vector2 _cursorPosition;
 
@@ -180,6 +187,8 @@ public class InputManager : IDisposable
             // above still runs, so the window stays responsive while a person moves the real mouse or types.
             this.MouseScrollDelta = 0f;
             this._charactersTypedThisFrame = Array.Empty<char>();
+            this.UpdateVirtualMouse();
+            this.UpdateVirtualSnapshot();
         }
         else
         {
@@ -187,6 +196,35 @@ public class InputManager : IDisposable
         }
 
         this.ApplyQueuedInput();
+    }
+
+    private void UpdateVirtualMouse()
+    {
+        this._virtualMouseDelta = this._queuedMouseMovement;
+        this._queuedMouseMovement = Vector2.Zero;
+
+        if (!this._relativeMouseMode)
+        {
+            this._cursorPosition += this._virtualMouseDelta;
+        }
+    }
+
+    private void UpdateVirtualSnapshot()
+    {
+        this._virtualSnapshot.StartFrame(this._cursorPosition, this._queuedWheelDelta);
+
+        foreach (var (key, isDown) in this._queuedKeys)
+        {
+            this._virtualSnapshot.AddKey(new KeyEvent(key, isDown, this.Modifiers));
+        }
+
+        foreach (var (button, isDown) in this._queuedMouseButtons)
+        {
+            this._virtualSnapshot.AddMouseButton(new MouseEvent(button, isDown));
+        }
+
+        this._virtualSnapshot.AddText(this._queuedCharacters);
+        this.InputSnapshot = this._virtualSnapshot;
     }
 
     private void ApplySnapshot()
@@ -298,7 +336,8 @@ public class InputManager : IDisposable
     {
         position.X = (int)position.X;
         position.Y = (int)position.Y;
-        if (!UseVirtualInput)
+        // In relative mode, moving the physical cursor can be reported as a mouse movement.
+        if (!UseVirtualInput && !this._relativeMouseMode)
         {
             this._window.SetMousePosition(position);
         }
@@ -320,7 +359,7 @@ public class InputManager : IDisposable
     /// <summary>
     /// Gets the mouse movement delta for the current frame. Only meaningful when relative mouse mode is enabled.
     /// </summary>
-    public Vector2 MouseDelta => UseVirtualInput ? Vector2.Zero : this._window.MouseDelta;
+    public Vector2 MouseDelta => UseVirtualInput ? this._virtualMouseDelta : this._window.MouseDelta;
 
     /// <summary>
     /// Gets a value indicating whether relative mouse mode is enabled.
@@ -516,6 +555,19 @@ public class InputManager : IDisposable
     public void QueueMouseWheel(float delta)
     {
         this._queuedWheelDelta += delta;
+    }
+
+    /// <summary>
+    /// Queues a mouse movement. It is applied at the start of the next frame, like a movement of the real mouse.
+    /// </summary>
+    /// <remarks>
+    /// It only has an effect when <see cref="UseVirtualInput"/> is enabled. In relative mouse mode the cursor stays in
+    /// place.
+    /// </remarks>
+    /// <param name="delta">The distance to move, in window pixels.</param>
+    public void QueueMouseMovement(Vector2 delta)
+    {
+        this._queuedMouseMovement += delta;
     }
 
     private bool SetKeyDown(Key key)
