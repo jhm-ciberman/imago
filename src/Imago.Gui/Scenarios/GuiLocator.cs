@@ -84,8 +84,7 @@ public sealed class GuiLocator<T> : GuiFinder where T : Control
     /// <returns>A task that completes once the game has seen the mouse over the control.</returns>
     public Task Hover()
     {
-        this.Scenario.Mouse.Move(this.ScreenCenter);
-        return this.Scenario.NextFrame();
+        return this.Scenario.Mouse.Hover(this.ScreenCenter);
     }
 
     /// <inheritdoc />

@@ -39,8 +39,7 @@ internal class AmbientOcclusionPass : IDisposable
 
     private Framebuffer? _framebuffer;
     private ResourceSet? _resourceSet;
-    private uint _builtForWidth;
-    private uint _builtForHeight;
+    private Framebuffer? _sourceFramebuffer;
 
     private const int SampleCount = 32;
 
@@ -114,10 +113,8 @@ internal class AmbientOcclusionPass : IDisposable
 
     private void EnsureResources(RenderTexture renderTexture)
     {
-        if (this._framebuffer != null && this._builtForWidth == renderTexture.Width && this._builtForHeight == renderTexture.Height)
-        {
-            return;
-        }
+        // A render texture gets a new framebuffer when it is resized.
+        if (this._sourceFramebuffer == renderTexture.Framebuffer) return;
 
         if (this._framebuffer != null) this._renderer.DisposeWhenIdle(this._framebuffer);
         if (this._resourceSet != null) this._renderer.DisposeWhenIdle(this._resourceSet);
@@ -135,8 +132,7 @@ internal class AmbientOcclusionPass : IDisposable
             this._depthSampler
         ));
 
-        this._builtForWidth = renderTexture.Width;
-        this._builtForHeight = renderTexture.Height;
+        this._sourceFramebuffer = renderTexture.Framebuffer;
     }
 
     private static BlendStateDescription MultiplyBlendState()

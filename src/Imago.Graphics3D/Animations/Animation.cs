@@ -6,7 +6,7 @@ namespace Imago.Graphics3D.Animations;
 /// <summary>
 /// Represents a collection of animation channels that work together to animate a scene graph.
 /// </summary>
-public class Animation : IDisposable
+public class Animation
 {
     private readonly Dictionary<string, List<IChannel>> _channels = new();
 
@@ -47,7 +47,6 @@ public class Animation : IDisposable
     public void AddChannel(IChannel channel)
     {
         string key = channel.TargetName;
-        key = key.Replace("mixamorig:", "");
         if (this._channels.TryGetValue(key, out List<IChannel>? list))
         {
             list.Add(channel);
@@ -58,14 +57,6 @@ public class Animation : IDisposable
         }
 
         this.Duration = MathF.Max(channel.Duration, this.Duration);
-    }
-
-    /// <summary>
-    /// Disposes the animation and its resources.
-    /// </summary>
-    public void Dispose()
-    {
-        // TODO: Dispose animation.
     }
 
     /// <summary>

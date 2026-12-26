@@ -21,7 +21,7 @@ public class Skeleton : IDisposable
     /// <summary>
     /// Gets the joints of the skeleton.
     /// </summary>
-    public IList<Node3D> Joints { get; } = new List<Node3D>();
+    public IReadOnlyList<Node3D> Joints { get; }
 
     /// <summary>
     /// Gets a value indicating whether the skeleton has been disposed.
@@ -31,7 +31,7 @@ public class Skeleton : IDisposable
     /// <summary>
     /// Gets the inverse bind matrices of the skeleton.
     /// </summary>
-    public IList<Matrix4x4> InverseBindMatrices { get; }
+    public IReadOnlyList<Matrix4x4> InverseBindMatrices { get; }
 
     /// <summary>
     /// Gets the resource set of the buffer containing the bone data.
@@ -60,7 +60,7 @@ public class Skeleton : IDisposable
     /// </summary>
     /// <param name="joints">The joints of the skeleton.</param>
     /// <param name="inverseBindMatrices">The inverse bind matrices of the skeleton.</param>
-    public Skeleton(IList<Node3D> joints, IList<Matrix4x4> inverseBindMatrices)
+    public Skeleton(IReadOnlyList<Node3D> joints, IReadOnlyList<Matrix4x4> inverseBindMatrices)
     {
         this.Joints = joints;
         this.InverseBindMatrices = inverseBindMatrices;

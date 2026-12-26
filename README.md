@@ -21,6 +21,8 @@ I built Imago for my game Medieval Life over several years. I'm extracting it so
 - **Input**: keyboard, mouse, and gamepad with event and polling APIs. Events route front-to-back through the UI so modal dialogs block input from the scene behind them.
 - **In-game developer console** with commands, autocomplete, and history. Attribute-based command registration. One line to add it to your game.
 - **Scripted screenshots** with scenarios: drive the game from a script, headless, with real mouse and keyboard input, and save what it shows.
+- **Live scenarios**: keep the game open and send it C# commands over HTTP, one at a time.
+- **MCP server for coding agents**: Claude Code or Codex can open your game, run C# in it, and see the screenshots. See [Testing with Coding Agents](docs/coding-agents.md).
 
 ## Platforms
 
@@ -39,11 +41,13 @@ Projects:
 - **Imago**: the framework core. Application, modules, rendering, layers, sprites, textures, input, scenarios.
 - **Imago.Graphics3D**: 3D rendering. Scenes, nodes, cameras, meshes, materials, animations, shadows, picking.
 - **Imago.Support**: foundational types shared with consumers. Math primitives (`Vector2Int`, `Rect`, etc.), collections, colors, tweening, extensions.
-- **Imago.Gltf**: loads glTF 2.0 models, scenes, skins, and animations.
-- **Imago.Wavefront**: loads Wavefront OBJ models.
+- **Imago.Gltf**: loads glTF 2.0 models, scenes, skins, and animations. Saves models and skins.
+- **Imago.Wavefront**: loads and saves Wavefront OBJ models.
 - **Imago.Gui**: the retained-mode UI. Controls, layout, text, tooltips, and the mouse cursor.
 - **Imago.DearImGui**: a layer that draws Dear ImGui windows on top of the game, for debug UI.
 - **Imago.DevConsole**: the in-game developer console, built on the Imago UI.
+- **Imago.LiveScenarios**: runs C# commands in a scenario while it is open. For development tools only.
+- **Imago.Mcp**: the MCP server for coding agents. It opens the scenarios project of a game and sends it C# commands.
 - **Imago.Generators**: compile-time Roslyn source generators used internally.
 ## Requirements
 

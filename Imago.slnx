@@ -6,6 +6,8 @@
     <Project Path="src/Imago.Gltf/Imago.Gltf.csproj" />
     <Project Path="src/Imago.Graphics3D/Imago.Graphics3D.csproj" />
     <Project Path="src/Imago.Gui/Imago.Gui.csproj" />
+    <Project Path="src/Imago.LiveScenarios/Imago.LiveScenarios.csproj" />
+    <Project Path="src/Imago.Mcp/Imago.Mcp.csproj" />
     <Project Path="src/Imago.Support/Imago.Support.csproj" />
     <Project Path="src/Imago.Wavefront/Imago.Wavefront.csproj" />
     <Project Path="src/Imago/Imago.csproj" />

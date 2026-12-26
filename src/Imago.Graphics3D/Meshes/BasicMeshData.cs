@@ -42,7 +42,7 @@ public class BasicMeshData : MeshData
     }
 
     /// <inheritdoc/>
-    protected override void Validate()
+    public override void Validate()
     {
         base.Validate();
         Guard.HasSizeEqualTo(this.Normals, this.Positions.Length);

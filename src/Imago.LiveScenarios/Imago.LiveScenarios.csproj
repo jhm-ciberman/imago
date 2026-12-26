@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <!-- Compiling commands at runtime does not work in an AOT build. -->
+        <IsAotCompatible>false</IsAotCompatible>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../Imago/Imago.csproj" />
+
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" />
+    </ItemGroup>
+</Project>

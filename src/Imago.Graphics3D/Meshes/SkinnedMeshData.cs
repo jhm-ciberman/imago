@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using CommunityToolkit.Diagnostics;
 using Imago.Support.Numerics;
 using NeoVeldrid;
 
@@ -41,6 +42,14 @@ public class SkinnedMeshData : BasicMeshData
     {
         this.Joints = joints;
         this.Weights = weights;
+    }
+
+    /// <inheritdoc/>
+    public override void Validate()
+    {
+        base.Validate();
+        Guard.HasSizeEqualTo(this.Joints, this.Positions.Length);
+        Guard.HasSizeEqualTo(this.Weights, this.Positions.Length);
     }
 
     /// <inheritdoc/>

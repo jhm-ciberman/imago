@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using CommunityToolkit.Diagnostics;
 using NeoVeldrid;
@@ -37,9 +38,10 @@ public abstract class MeshData
     }
 
     /// <summary>
-    /// Validates the mesh data.
+    /// Checks that the arrays of the mesh have the right sizes.
     /// </summary>
-    protected virtual void Validate()
+    /// <exception cref="ArgumentException">Thrown if an array has the wrong size.</exception>
+    public virtual void Validate()
     {
         Guard.IsTrue(this.Indices.Length % 3 == 0, nameof(this.Indices), "The number of indices must be a multiple of 3.");
     }

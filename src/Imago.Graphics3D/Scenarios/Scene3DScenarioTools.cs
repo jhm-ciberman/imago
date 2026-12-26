@@ -29,10 +29,14 @@ public sealed class Scene3DScenarioTools
     /// <summary>
     /// Gets the camera of the first visible 3D scene.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Thrown if no visible 3D scene has a camera.</exception>
+    /// <exception cref="InvalidOperationException">Thrown if there is no visible 3D scene, or it has no camera.</exception>
     public Camera Camera =>
-        this._scenario.App.Stage.FindVisibleLayers<Scene3DLayer>().FirstOrDefault()?.Camera
-        ?? throw new InvalidOperationException("No visible 3D scene has a camera.");
+        this.Layer.Camera
+        ?? throw new InvalidOperationException("The visible 3D scene has no camera.");
+
+    private Scene3DLayer Layer =>
+        this._scenario.App.Stage.FindVisibleLayers<Scene3DLayer>().FirstOrDefault()
+        ?? throw new InvalidOperationException("There is no visible 3D scene.");
 
     /// <summary>
     /// Gets the screen position of the given point in the world.
@@ -62,11 +66,16 @@ public sealed class Scene3DScenarioTools
     /// </summary>
     /// <param name="point">The point in world space.</param>
     /// <returns>A task that completes once the game has seen the mouse over the point.</returns>
-    /// <exception cref="InvalidOperationException">Thrown if the point is behind the camera or off screen.</exception>
-    public Task Hover(Vector3 point)
+    /// <exception cref="InvalidOperationException">Thrown if the point is behind the camera, off screen, or covered by the GUI.</exception>
+    public async Task Hover(Vector3 point)
     {
-        this._scenario.Mouse.Move(this.ToScreen(point));
-        return this._scenario.NextFrame();
+        var position = this.ToScreen(point);
+        await this._scenario.Mouse.Hover(position);
+
+        if (this.Layer.IsInputBlocked || this._scenario.App.Stage.IsCursorOverGui())
+        {
+            throw new InvalidOperationException($"The GUI covers the point {point}, at {position} on screen.");
+        }
     }
 
     /// <summary>
@@ -75,10 +84,11 @@ public sealed class Scene3DScenarioTools
     /// <param name="point">The point in world space.</param>
     /// <param name="button">The button to click with.</param>
     /// <returns>A task that completes once the button has been released.</returns>
-    /// <exception cref="InvalidOperationException">Thrown if the point is behind the camera or off screen.</exception>
-    public Task Click(Vector3 point, MouseButton button = MouseButton.Left)
+    /// <exception cref="InvalidOperationException">Thrown if the point is behind the camera, off screen, or covered by the GUI.</exception>
+    public async Task Click(Vector3 point, MouseButton button = MouseButton.Left)
     {
-        return this._scenario.Mouse.Click(this.ToScreen(point), button);
+        await this.Hover(point);
+        await this._scenario.Mouse.Click(this.ToScreen(point), button);
     }
 
     /// <summary>
@@ -88,9 +98,10 @@ public sealed class Scene3DScenarioTools
     /// <param name="to">The point to release at, in world space.</param>
     /// <param name="button">The button to drag with.</param>
     /// <returns>A task that completes once the button has been released.</returns>
-    /// <exception cref="InvalidOperationException">Thrown if either point is behind the camera or off screen.</exception>
-    public Task Drag(Vector3 from, Vector3 to, MouseButton button = MouseButton.Left)
+    /// <exception cref="InvalidOperationException">Thrown if either point is behind the camera or off screen, or if the GUI covers the first one.</exception>
+    public async Task Drag(Vector3 from, Vector3 to, MouseButton button = MouseButton.Left)
     {
-        return this._scenario.Mouse.Drag(this.ToScreen(from), this.ToScreen(to), button);
+        await this.Hover(from);
+        await this._scenario.Mouse.Drag(this.ToScreen(from), this.ToScreen(to), button);
     }
 }

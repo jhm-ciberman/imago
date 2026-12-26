@@ -50,6 +50,11 @@ public abstract class Scenario : IDisposable
     public string OutputDirectory => this.Host.OutputDirectory;
 
     /// <summary>
+    /// Gets the paths of the screenshots, in the order they were captured.
+    /// </summary>
+    public IReadOnlyList<string> Screenshots => this._shots;
+
+    /// <summary>
     /// Gets the application being driven.
     /// </summary>
     /// <exception cref="InvalidOperationException">Thrown when no run is in progress.</exception>
@@ -78,24 +83,27 @@ public abstract class Scenario : IDisposable
     /// </summary>
     /// <remarks>
     /// The backend and the window come from the arguments, then from the command line (<c>--backend</c> and
-    /// <c>--show</c>). By default the scenario runs on OpenGL with a hidden window. The screenshots and the log go to
-    /// the folder of the calling script, and disposing the scenario quits the application.
+    /// <c>--show</c>). By default the scenario runs on OpenGL with a hidden window. Disposing the
+    /// scenario quits the application.
     /// </remarks>
     /// <typeparam name="TScenario">The type of the scenario.</typeparam>
     /// <param name="backend">The graphics backend, or null to read it from the command line.</param>
     /// <param name="show">Whether to open a real window instead of running hidden.</param>
+    /// <param name="outputDirectory">The folder for the screenshots and the log, or null to use the folder of the calling script.</param>
     /// <param name="scriptPath">Filled in by the compiler with the path of the calling script.</param>
     /// <returns>An awaitable that yields the running scenario on the game loop thread.</returns>
     /// <exception cref="ArgumentException">Thrown if the command line names an unknown backend.</exception>
     public static ScenarioStart<TScenario> StartAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TScenario>(
         GraphicsBackend? backend = null,
         bool show = false,
+        string? outputDirectory = null,
         [CallerFilePath] string scriptPath = ""
     )
         where TScenario : Scenario, new()
     {
         var scenario = new TScenario();
-        return ScenarioHost.Start(scenario, scenario.Bootstrap(), backend, show, Path.GetDirectoryName(scriptPath)!);
+        string directory = Path.GetFullPath(outputDirectory ?? Path.GetDirectoryName(scriptPath)!);
+        return ScenarioHost.Start(scenario, scenario.Bootstrap(), backend, show, directory);
     }
 
     /// <summary>
@@ -191,6 +199,16 @@ public abstract class Scenario : IDisposable
     }
 
     /// <summary>
+    /// Sets how long the process can still run, counted from now. After that, it is forced to exit. A scenario
+    /// starts with five minutes.
+    /// </summary>
+    /// <param name="timeLimit">The time the process can still run.</param>
+    public void SetTimeLimit(TimeSpan timeLimit)
+    {
+        ScenarioHost.SetTimeLimit(timeLimit);
+    }
+
+    /// <summary>
     /// Writes a line to the console and to the log file in the output folder.
     /// </summary>
     /// <param name="message">The message to write.</param>
@@ -212,8 +230,9 @@ public abstract class Scenario : IDisposable
 
         using var image = this._capturer!.Capture(this.App.Stage, includeUi: includeUi);
         string fileName = $"{this._shots.Count:D2}_{label.Slug()}.png";
-        image.SaveAsPng(Path.Combine(this.OutputDirectory, fileName));
-        this._shots.Add(fileName);
+        string path = Path.Combine(this.OutputDirectory, fileName);
+        image.SaveAsPng(path);
+        this._shots.Add(path);
         this.Log($"captured {fileName}");
     }
 

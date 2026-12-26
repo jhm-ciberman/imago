@@ -259,11 +259,6 @@ public class Forward3DRenderer : IDisposable
             this._forwardPass.Draw(cl, opaqueRQ);
         }
 
-        using (metrics.SkyDomePassTime.StartTimer())
-        {
-            this._skyDomePass.Render(cl, renderTexture, camera, scene.Environment);
-        }
-
         if (scene.AmbientOcclusion.Enabled)
         {
             using (metrics.AmbientOcclusionPassTime.StartTimer())
@@ -271,6 +266,12 @@ public class Forward3DRenderer : IDisposable
                 this._ambientOcclusionPass.Render(cl, renderTexture, camera, scene.AmbientOcclusion);
                 cl.SetFramebuffer(renderTexture.Framebuffer);
             }
+        }
+
+        // The sky dome writes depth. Drawing it after ambient occlusion keeps the sky free of occlusion.
+        using (metrics.SkyDomePassTime.StartTimer())
+        {
+            this._skyDomePass.Render(cl, renderTexture, camera, scene.Environment);
         }
 
         using (metrics.ForwardPassTime.StartTimer())
