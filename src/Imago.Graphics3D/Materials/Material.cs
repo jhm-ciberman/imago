@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Threading;
 using Imago.Graphics3D.Rendering;
 using Imago.Rendering;
 using NeoVeldrid;
@@ -59,7 +60,7 @@ public abstract class Material : IDisposable
     protected Material(ShaderSet shaders)
     {
         this._renderer = Renderer.Instance;
-        this.Id = ++_count;
+        this.Id = Interlocked.Increment(ref _count);
 
         if (shaders.Forward.MaterialResourceLayout != shaders.Shadow.MaterialResourceLayout)
             throw new ArgumentException("Forward and shadow shaders must use the same resource layout.");

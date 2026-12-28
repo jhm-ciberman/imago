@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using CommunityToolkit.Diagnostics;
 using Imago.Rendering;
 using NeoVeldrid;
@@ -62,7 +63,7 @@ public class Mesh : IDisposable
         Guard.IsNotEmpty(meshData.Indices);
 
         var gd = Renderer.Instance.GraphicsDevice;
-        this.Id = ++_count;
+        this.Id = Interlocked.Increment(ref _count);
         this.VertexFormat = meshData.VertexFormat;
         this.IndexCount = (uint)meshData.Indices.Length;
         this.BoundingBox = BoundingBox.CreateFromVertices(meshData.Positions);

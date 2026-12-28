@@ -93,6 +93,7 @@ public class Renderer : IDisposable
 
     private readonly CommandList _commandList;
     private readonly DisposeCollector _disposeCollector;
+    private readonly object _disposeCollectorLock = new();
     private readonly FullScreenPass _fullScreenPass;
     private readonly FullScreenPass _fullScreenPixelArtPass;
 
@@ -102,6 +103,7 @@ public class Renderer : IDisposable
     private readonly List<Texture> _dirtyTextures = [];
     private readonly object _dirtyTexturesLock = new();
     private readonly HashSet<IDisposable> _disposables = new HashSet<IDisposable>();
+    private readonly object _disposablesLock = new();
     private readonly Dictionary<ResourceLayoutDescription, ResourceLayout> _resourceLayoutCache = new();
     private float _totalTime;
 
@@ -182,7 +184,10 @@ public class Renderer : IDisposable
     /// <param name="disposable">The object to dispose.</param>
     public void DisposeWhenIdle(IDisposable disposable)
     {
-        this._disposeCollector.Add(disposable);
+        lock (this._disposeCollectorLock)
+        {
+            this._disposeCollector.Add(disposable);
+        }
     }
 
     /// <summary>
@@ -222,7 +227,11 @@ public class Renderer : IDisposable
             this.GraphicsDevice.WaitForIdle();
             this.FrameCompleted?.Invoke(this, EventArgs.Empty);
             this.GraphicsDevice.SubmitCommands(this._commandList);
-            this._disposeCollector.DisposeAll();
+
+            lock (this._disposeCollectorLock)
+            {
+                this._disposeCollector.DisposeAll();
+            }
         }
     }
 
@@ -476,7 +485,10 @@ public class Renderer : IDisposable
     /// <param name="disposable">The object to register.</param>
     public void RegisterDisposable(IDisposable disposable)
     {
-        this._disposables.Add(disposable);
+        lock (this._disposablesLock)
+        {
+            this._disposables.Add(disposable);
+        }
     }
 
     /// <summary>
@@ -485,7 +497,10 @@ public class Renderer : IDisposable
     /// <param name="disposable">The object to unregister.</param>
     public void UnregisterDisposable(IDisposable disposable)
     {
-        this._disposables.Remove(disposable);
+        lock (this._disposablesLock)
+        {
+            this._disposables.Remove(disposable);
+        }
     }
 
     /// <summary>
@@ -541,7 +556,13 @@ public class Renderer : IDisposable
             this.GuiRenderTexture.Dispose();
             this._commandList.Dispose();
 
-            foreach (var disposable in this._disposables.ToArray())
+            IDisposable[] disposables;
+            lock (this._disposablesLock)
+            {
+                disposables = this._disposables.ToArray();
+            }
+
+            foreach (var disposable in disposables)
             {
                 disposable.Dispose();
             }
