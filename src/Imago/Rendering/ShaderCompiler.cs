@@ -72,18 +72,17 @@ public static class ShaderCompiler
         }
         catch (SpirvCompilationException e)
         {
-            // Messages start always with "Compilation failed: Fragment:145: ..."
-            string prefix = "Compilation failed: " + stage.ToString() + ":";
-            if (e.Message.Contains(prefix))
+            // Errors with a line number start with "GLSL compilation failed: Fragment:145: ..."
+            string prefix = "compilation failed: " + stage.ToString() + ":";
+            if (e.Message.Contains(prefix, StringComparison.OrdinalIgnoreCase)
+                && TryParseError(e.Message, out int lineNumber, out string message))
             {
-                ParseError(e.Message, out int lineNumber, out string _, out string message);
-
                 string[] sourceCodeLines = sourceText.Split('\n');
                 int linesRange = 3; // Show 3 lines before and after the error
                 int startLine = lineNumber - linesRange;
                 int endLine = lineNumber + linesRange;
-                startLine = Math.Max(0, startLine);
-                endLine = Math.Min(sourceCodeLines.Length - 1, endLine);
+                startLine = Math.Max(1, startLine);
+                endLine = Math.Min(sourceCodeLines.Length, endLine);
 
                 string exceptionStr = "Compilation failed at line " + lineNumber + ":\n";
                 exceptionStr += message + "\n";
@@ -106,20 +105,20 @@ public static class ShaderCompiler
         }
     }
 
-    private static void ParseError(string originalExceptionMessage, out int lineNumber, out string filename, out string errorMessage)
+    private static bool TryParseError(string originalExceptionMessage, out int lineNumber, out string errorMessage)
     {
-        // The format is "Compilation failed: FileName:LineNumber:ErrorMessage".
-        // The ErrorMessage can contain colons.
+        // The format is "GLSL compilation failed: FileName:LineNumber:ErrorMessage".
+        // The ErrorMessage can contain colons. Some errors, like a missing main function, have no LineNumber.
 
-        string[] parts = originalExceptionMessage.Split(':');
-        filename = parts[1];
-        lineNumber = int.Parse(parts[2]);
-        errorMessage = parts[3];
-
-        if (parts.Length > 3)
+        string[] parts = originalExceptionMessage.Split(':', 4);
+        if (parts.Length < 4 || !int.TryParse(parts[2], out lineNumber))
         {
-            for (int i = 4; i < parts.Length; i++)
-                errorMessage += ":" + parts[i];
+            lineNumber = 0;
+            errorMessage = string.Empty;
+            return false;
         }
+
+        errorMessage = parts[3];
+        return true;
     }
 }

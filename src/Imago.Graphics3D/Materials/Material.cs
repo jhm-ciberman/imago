@@ -201,6 +201,8 @@ public abstract class Material : IDisposable
     /// <param name="cl">The command list to use for the update.</param>
     internal void UpdateResources(CommandList cl)
     {
+        if (this.IsDisposed) return;
+
         this.UpdateParamsBuffer(cl);
     }
 

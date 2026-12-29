@@ -53,7 +53,7 @@ float SampleShadowMap(float distanceToCamera)
     int cascadeIndex = GetCascadeIndex(distanceToCamera);
     vec4 shadowMapCoords = fsin_ShadowMapCoords[cascadeIndex];
 
-    #ifdef ENABLE_PIXEL_PERFECT_SHADOWS
+    #if defined(ENABLE_PIXEL_PERFECT_SHADOWS) && defined(HAS_SURFACE_TEXTURE)
         // We only want to snap the shadowmap coordinates if the 2x2 neighbor pixels are the same
         // cascadeIndex. Otherwise, we will get artifacts near the transition zone between two cascades.
         if (dFdx(cascadeIndex) == 0.0 && dFdy(cascadeIndex) == 0.0) {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Text;
@@ -88,7 +89,7 @@ public static partial class ShaderLoader
         };
 
         var template = LoadAndResolveIncludes(templatePath);
-        var userCode = ReadShaderSource(userCodePath ?? DefaultFragmentShader);
+        var userCode = LoadAndResolveIncludes(userCodePath ?? DefaultFragmentShader);
         return template.Replace(UserCodePlaceholder, userCode);
     }
 
@@ -112,17 +113,29 @@ public static partial class ShaderLoader
         };
 
         var template = LoadAndResolveIncludes(templatePath);
-        var userCode = ReadShaderSource(userCodePath ?? DefaultVertexShader);
+        var userCode = LoadAndResolveIncludes(userCodePath ?? DefaultVertexShader);
         return template.Replace(UserCodePlaceholder, userCode);
     }
 
     private static string LoadAndResolveIncludes(string path)
     {
-        var source = ReadShaderSource(path);
-        return ResolveIncludes(source);
+        return LoadAndResolveIncludes(path, new Stack<string>());
     }
 
-    private static string ResolveIncludes(string source)
+    private static string LoadAndResolveIncludes(string path, Stack<string> openFiles)
+    {
+        if (openFiles.Contains(path))
+        {
+            throw new InvalidOperationException($"The shader '{path}' includes itself, directly or through '{openFiles.Peek()}'.");
+        }
+
+        openFiles.Push(path);
+        var source = ResolveIncludes(ReadShaderSource(path), openFiles);
+        openFiles.Pop();
+        return source;
+    }
+
+    private static string ResolveIncludes(string source, Stack<string> openFiles)
     {
         var sb = new StringBuilder();
         using var reader = new StringReader(source);
@@ -133,7 +146,7 @@ public static partial class ShaderLoader
             if (match.Success)
             {
                 var includePath = match.Groups[1].Value;
-                var includedContent = LoadAndResolveIncludes(includePath);
+                var includedContent = LoadAndResolveIncludes(includePath, openFiles);
                 sb.AppendLine(includedContent);
             }
             else

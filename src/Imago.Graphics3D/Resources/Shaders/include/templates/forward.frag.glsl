@@ -39,8 +39,10 @@ layout(set = RENDER_PASS_UNIFORM_SET, binding = 2) uniform texture2D ShadowMapTe
 
 layout(set = RENDER_PASS_UNIFORM_SET, binding = 3) uniform sampler ShadowMapSampler;
 
+#ifdef HAS_SURFACE_TEXTURE
 layout(set = MATERIAL_UNIFORM_SET, binding = 0) uniform texture2D SurfaceTexture;
 layout(set = MATERIAL_UNIFORM_SET, binding = 1) uniform sampler SurfaceSampler;
+#endif
 
 #include "@imago/include/globals.glsl"
 #include "@imago/include/surface_types.glsl"

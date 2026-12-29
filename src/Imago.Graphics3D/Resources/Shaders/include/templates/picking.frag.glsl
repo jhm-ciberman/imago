@@ -18,7 +18,7 @@ layout(location = 1) in vec2 fsin_TexCoords;
 #define MATERIAL_UNIFORM_SET 2
 #define INSTANCE_UNIFORM_SET 3
 
-#ifdef ENABLE_ALPHA_TEST
+#if defined(ENABLE_ALPHA_TEST) && defined(HAS_SURFACE_TEXTURE)
 layout(set = MATERIAL_UNIFORM_SET, binding = 0) uniform texture2D SurfaceTexture;
 layout(set = MATERIAL_UNIFORM_SET, binding = 1) uniform sampler SurfaceSampler;
 #endif
@@ -35,7 +35,7 @@ layout(location = 0) out uvec4 fsout_pickID;
 
 void main()
 {
-#ifdef ENABLE_ALPHA_TEST
+#if defined(ENABLE_ALPHA_TEST) && defined(HAS_SURFACE_TEXTURE)
     float alpha = texture(sampler2D(SurfaceTexture, SurfaceSampler), fsin_TexCoords).a;
 
     if (alpha < 0.1) {

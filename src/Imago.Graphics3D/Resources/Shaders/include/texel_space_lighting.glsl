@@ -1,6 +1,7 @@
 #ifndef CIBERMAN_TSL_INCLUDED
 #define CIBERMAN_TSL_INCLUDED
 
+#ifdef HAS_SURFACE_TEXTURE
 vec2 GetDeltaST(vec2 originalUV)
 {
     vec2 textureSize = textureSize(sampler2D(SurfaceTexture, SurfaceSampler), 0);
@@ -32,6 +33,7 @@ vec2 GetDeltaST(vec2 originalUV)
     // Convert the UV delta to a fragment space delta
     return uvToConvert * m;
 }
+#endif
 
 // If you are writting your own shader, you can use this macro to "snap" any value to the nearest texel
 // You first need to call GetDeltaST with the original UV texture coordinate of your albedo texture and then

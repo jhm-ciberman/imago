@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using Imago.Graphics3D.Rendering;
 using NeoVeldrid;
 
 namespace Imago.Graphics3D.Materials;
@@ -16,7 +17,7 @@ public abstract class Material<TParams> : Material
     where TParams : unmanaged
 {
     private TParams _params;
-    private bool _paramsDirty = true;
+    private bool _paramsDirty = false;
     private readonly DeviceBuffer _paramsBuffer;
 
     /// <summary>
@@ -36,6 +37,7 @@ public abstract class Material<TParams> : Material
     {
         uint size = (uint)Unsafe.SizeOf<TParams>();
         this._paramsBuffer = this.CreateParamsBuffer(size);
+        this.NotifyParamsDirty();
     }
 
     /// <summary>
@@ -50,9 +52,16 @@ public abstract class Material<TParams> : Material
         if (!EqualityComparer<T>.Default.Equals(field, value))
         {
             field = value;
-            this._paramsDirty = true;
-            this.NotifyResourcesDirty();
+            this.NotifyParamsDirty();
         }
+    }
+
+    private void NotifyParamsDirty()
+    {
+        if (this._paramsDirty) return;
+
+        this._paramsDirty = true;
+        Forward3DRenderer.Instance.NotifyMaterialResourcesDirty(this);
     }
 
     /// <inheritdoc/>

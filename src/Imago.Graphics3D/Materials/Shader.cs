@@ -126,6 +126,7 @@ public class Shader : IDisposable
 
         var macros = vertexFormat.GetMacroDefinitions();
         AddFlagsMacros(macros, flags);
+        AddTextureMacros(macros, this.Textures);
         var shaders = ShaderCompiler.CompileShaders(this._gd, this._vertexCode, this._fragmentCode, macros);
         var variant = new ShaderVariant(this, vertexFormat, shaders, flags);
         this._variants.Add(variant);
@@ -154,6 +155,14 @@ public class Shader : IDisposable
         {
             if (flags.HasFlag(flag.Key))
                 macros.Add(new NeoVeldrid.SPIRV.MacroDefinition(flag.Value, "1"));
+        }
+    }
+
+    private static void AddTextureMacros(List<NeoVeldrid.SPIRV.MacroDefinition> macros, string[] textures)
+    {
+        foreach (string texture in textures)
+        {
+            macros.Add(new NeoVeldrid.SPIRV.MacroDefinition($"HAS_{texture.ToUpperInvariant()}_TEXTURE", "1"));
         }
     }
 
