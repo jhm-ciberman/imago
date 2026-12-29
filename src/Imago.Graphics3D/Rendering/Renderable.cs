@@ -391,7 +391,7 @@ internal class Renderable : IDisposable
         set => this.SetInstanceData(ref this._instanceData.HighlightColor, value);
     }
 
-    protected bool SetInstanceData<T>(ref T backingField, T value) where T : unmanaged
+    protected bool SetInstanceData<T>(ref T backingField, T value) where T : unmanaged, IEquatable<T>
     {
         if (this.IsDisposed) return false;
 
