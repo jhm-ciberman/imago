@@ -1,7 +1,11 @@
+using Imago.Assets;
+using Imago.Graphics3D.Loaders;
+using Imago.Graphics3D.Meshes;
 using Imago.Graphics3D.Metrics;
 using Imago.Graphics3D.Rendering;
 using Imago.Graphics3D.Scenarios;
 using Imago.Graphics3D.SceneGraph;
+using Imago.Graphics3D.SceneGraph.Prefabs;
 using Imago.Metrics;
 using Imago.Scenarios;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +13,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Imago.Graphics3D;
 
 /// <summary>
-/// Adds the 3D renderer, so the application can render 3D scenes, its metrics, and the 3D scene tools to scenarios.
+/// Adds the 3D renderer, so the application can render 3D scenes, its metrics, the loaders of 3D assets, and the 3D scene
+/// tools to scenarios.
 /// </summary>
 public sealed class Graphics3DModule : Module
 {
@@ -17,6 +22,8 @@ public sealed class Graphics3DModule : Module
     public override void Register(IServiceCollection services)
     {
         services.AddSingleton<Forward3DRenderer>();
+        services.AddSingleton<IAssetLoader<ModelPrefab>, ModelPrefabLoader>();
+        services.AddSingleton<IAssetLoader<Mesh>, MeshLoader>();
     }
 
     /// <inheritdoc />

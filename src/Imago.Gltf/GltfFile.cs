@@ -11,12 +11,12 @@ using static glTFLoader.Schema.AnimationSampler;
 namespace Imago.Gltf;
 
 /// <summary>
-/// Reads models, meshes and animations from a glTF 2.0 file. It does not use the GPU.
+/// An open glTF 2.0 file. Gives access to its models, meshes and animations. It does not use the GPU.
 /// </summary>
 /// <remarks>
-/// The results keep working after the reader is disposed.
+/// It can be used from any thread. The results keep working after the file is disposed.
 /// </remarks>
-public sealed class GltfReader : IDisposable
+public sealed class GltfFile : IDisposable
 {
     /// <summary>
     /// Gets the default scene of the file.
@@ -42,13 +42,14 @@ public sealed class GltfReader : IDisposable
     private readonly GltfNodeInfo[] _nodes;
     private readonly GltfNodeInfo[] _scenes;
     private readonly string[] _animationNames;
+    private readonly object _lock = new();
     private bool _isDisposed;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="GltfReader"/> class.
+    /// Initializes a new instance of the <see cref="GltfFile"/> class.
     /// </summary>
     /// <param name="path">The path to the glTF file.</param>
-    public GltfReader(string path)
+    public GltfFile(string path)
     {
         this._path = path;
         this._model = Interface.LoadModel(path);
@@ -74,15 +75,18 @@ public sealed class GltfReader : IDisposable
     /// <exception cref="NotSupportedException">Thrown if a mesh has too many vertices, or if it uses a glTF feature that is not supported.</exception>
     public NodeData ReadModel(string? sceneName = null, string? nodeName = null)
     {
-        ObjectDisposedException.ThrowIf(this._isDisposed, this);
+        lock (this._lock)
+        {
+            ObjectDisposedException.ThrowIf(this._isDisposed, this);
 
-        GltfNodeInfo root = this.FindNode(sceneName, nodeName);
-        var nodes = new Dictionary<GltfNodeInfo, NodeData>();
-        var meshes = new Dictionary<int, MeshData[]>();
-        NodeData model = this.CreateModel(root, nodes, meshes);
-        this.AddSkins(nodes);
+            GltfNodeInfo root = this.FindNode(sceneName, nodeName);
+            var nodes = new Dictionary<GltfNodeInfo, NodeData>();
+            var meshes = new Dictionary<int, MeshData[]>();
+            NodeData model = this.CreateModel(root, nodes, meshes);
+            this.AddSkins(nodes);
 
-        return model;
+            return model;
+        }
     }
 
     /// <summary>
@@ -98,19 +102,22 @@ public sealed class GltfReader : IDisposable
     /// <exception cref="NotSupportedException">Thrown if the mesh has too many vertices, or if it uses a glTF feature that is not supported.</exception>
     public MeshData ReadMesh(string? sceneName = null, string? nodeName = null, int index = 0)
     {
-        ObjectDisposedException.ThrowIf(this._isDisposed, this);
-
-        GltfNodeInfo node = this.FindNode(sceneName, nodeName);
-        if (node.MeshIndex is not int meshIndex)
+        lock (this._lock)
         {
-            throw new InvalidOperationException($"The node {node.Name} has no mesh.");
+            ObjectDisposedException.ThrowIf(this._isDisposed, this);
+
+            GltfNodeInfo node = this.FindNode(sceneName, nodeName);
+            if (node.MeshIndex is not int meshIndex)
+            {
+                throw new InvalidOperationException($"The node {node.Name} has no mesh.");
+            }
+
+            var primitives = this._model.Meshes[meshIndex].Primitives;
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, primitives.Length);
+
+            return this.GetPrimitiveData(primitives[index]);
         }
-
-        var primitives = this._model.Meshes[meshIndex].Primitives;
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, primitives.Length);
-
-        return this.GetPrimitiveData(primitives[index]);
     }
 
     /// <summary>
@@ -123,25 +130,28 @@ public sealed class GltfReader : IDisposable
     /// <exception cref="NotSupportedException">Thrown if the animation moves something that is not supported, like morph targets.</exception>
     public Animation ReadAnimation(string? name = null)
     {
-        ObjectDisposedException.ThrowIf(this._isDisposed, this);
-
-        if (string.IsNullOrEmpty(name))
+        lock (this._lock)
         {
-            if (this._animationNames.Length == 0)
+            ObjectDisposedException.ThrowIf(this._isDisposed, this);
+
+            if (string.IsNullOrEmpty(name))
             {
-                throw new InvalidOperationException("The file has no animations.");
+                if (this._animationNames.Length == 0)
+                {
+                    throw new InvalidOperationException("The file has no animations.");
+                }
+
+                return this.LoadAnimation(0);
             }
 
-            return this.LoadAnimation(0);
-        }
+            int index = Array.IndexOf(this._animationNames, name);
+            if (index < 0)
+            {
+                throw new KeyNotFoundException($"Could not find animation with name {name}");
+            }
 
-        int index = Array.IndexOf(this._animationNames, name);
-        if (index < 0)
-        {
-            throw new KeyNotFoundException($"Could not find animation with name {name}");
+            return this.LoadAnimation(index);
         }
-
-        return this.LoadAnimation(index);
     }
 
     /// <summary>
@@ -151,22 +161,28 @@ public sealed class GltfReader : IDisposable
     /// <exception cref="NotSupportedException">Thrown if an animation moves something that is not supported, like morph targets.</exception>
     public IReadOnlyList<Animation> ReadAnimations()
     {
-        ObjectDisposedException.ThrowIf(this._isDisposed, this);
-
-        var animations = new Animation[this._animationNames.Length];
-        for (int i = 0; i < animations.Length; i++)
+        lock (this._lock)
         {
-            animations[i] = this.LoadAnimation(i);
+            ObjectDisposedException.ThrowIf(this._isDisposed, this);
+
+            var animations = new Animation[this._animationNames.Length];
+            for (int i = 0; i < animations.Length; i++)
+            {
+                animations[i] = this.LoadAnimation(i);
+            }
+            return animations;
         }
-        return animations;
     }
 
     /// <inheritdoc/>
     public void Dispose()
     {
-        this._isDisposed = true;
-        Array.Clear(this._buffersCache);
-        this._accessorsCache.Clear();
+        lock (this._lock)
+        {
+            this._isDisposed = true;
+            Array.Clear(this._buffersCache);
+            this._accessorsCache.Clear();
+        }
     }
 
     private GltfNodeInfo FindNode(string? sceneName, string? nodeName)
