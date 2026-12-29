@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Imago.Graphics3D.Meshes;
 using Imago.Support.Drawing;
 
 namespace Imago.Graphics3D.SceneGraph.Nodes;
@@ -64,7 +65,7 @@ public class MultiMeshRenderNode3D : Node3D
     }
 
     /// <summary>
-    /// Gets or sets whether the meshes should be disposed when the node is disposed.
+    /// Gets or sets whether the meshes should be disposed when they are replaced or when the node is disposed.
     /// </summary>
     public bool AutoDisposeMeshes { get; set; } = true;
 
@@ -180,7 +181,7 @@ public class MultiMeshRenderNode3D : Node3D
 
         for (int i = 0; i < meshes.Length; i++)
         {
-            this._renderNodes[i].Mesh = meshes[i].Mesh;
+            this.ReplaceMesh(this._renderNodes[i], meshes[i].Mesh);
             this._renderNodes[i].Material = meshes[i].Material;
             this._renderNodes[i].TextureST = meshes[i].TextureST;
             this._renderNodes[i].AlbedoColor = this.AlbedoColor;
@@ -188,6 +189,27 @@ public class MultiMeshRenderNode3D : Node3D
             this._renderNodes[i].IsPickable = this.IsPickable;
             this._renderNodes[i].IsVisible = this.IsVisible;
         }
+    }
+
+    private void ReplaceMesh(RenderNode3D node, Mesh mesh)
+    {
+        var oldMesh = node.Mesh;
+        node.Mesh = mesh;
+
+        if (this.AutoDisposeMeshes && oldMesh != null && !this.IsMeshInUse(oldMesh))
+        {
+            oldMesh.Dispose();
+        }
+    }
+
+    private bool IsMeshInUse(Mesh mesh)
+    {
+        foreach (var info in this._meshes)
+        {
+            if (info.Mesh == mesh) return true;
+        }
+
+        return false;
     }
 
     private void EnsureRenderNodesCount(int neededCount)
