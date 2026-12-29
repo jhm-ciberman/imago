@@ -45,6 +45,8 @@ public readonly partial struct AssetUri : IParsable<AssetUri>, IEquatable<AssetU
     /// </summary>
     public string? Fragment { get; }
 
+    private readonly int _hashCode;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="AssetUri"/> struct with the specified components.
     /// </summary>
@@ -58,6 +60,7 @@ public readonly partial struct AssetUri : IParsable<AssetUri>, IEquatable<AssetU
         this.Path = path.Replace('\\', '/'); // Windows paths are ugly
         this.Query = query;
         this.Fragment = string.IsNullOrEmpty(fragment) ? null : fragment;
+        this._hashCode = ComputeHashCode(this.Scheme, this.Path, this.Query, this.Fragment);
     }
 
     /// <summary>
@@ -77,6 +80,7 @@ public readonly partial struct AssetUri : IParsable<AssetUri>, IEquatable<AssetU
             this.Path = uri.Replace('\\', '/'); // Windows paths are ugly
             this.Query = _emptyQuery;
             this.Fragment = null;
+            this._hashCode = ComputeHashCode(this.Scheme, this.Path, this.Query, this.Fragment);
             return;
         }
 
@@ -124,6 +128,13 @@ public readonly partial struct AssetUri : IParsable<AssetUri>, IEquatable<AssetU
 
             this.Query = queryDict;
         }
+
+        this._hashCode = ComputeHashCode(this.Scheme, this.Path, this.Query, this.Fragment);
+    }
+
+    private static int ComputeHashCode(string scheme, string path, IReadOnlyDictionary<string, string> query, string? fragment)
+    {
+        return HashCode.Combine(scheme, path, fragment, query.Count); // Only hash the count, not the values. It's good enough.
     }
 
     /// <summary>
@@ -330,7 +341,8 @@ public readonly partial struct AssetUri : IParsable<AssetUri>, IEquatable<AssetU
     /// <returns>True if the instances are equal, false otherwise.</returns>
     public bool Equals(AssetUri other)
     {
-        return this.Scheme == other.Scheme
+        return this._hashCode == other._hashCode
+            && this.Scheme == other.Scheme
             && this.Path == other.Path
             && this.Fragment == other.Fragment
             && HasSameQuery(this.Query, other.Query);
@@ -365,7 +377,7 @@ public readonly partial struct AssetUri : IParsable<AssetUri>, IEquatable<AssetU
     /// <returns>A hash code for this instance.</returns>
     public override int GetHashCode()
     {
-        return HashCode.Combine(this.Scheme, this.Path, this.Fragment, this.Query.Count); // Only hash the count, not the values. It's good enough.
+        return this._hashCode;
     }
 
     /// <summary>

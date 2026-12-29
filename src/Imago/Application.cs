@@ -197,6 +197,7 @@ public class Application : IDisposable
         services.AddSingleton(sp => new ScreenManager(sp, this, builder.Screens.Screens));
         services.AddSingleton<IScreenNavigator>(sp => sp.GetRequiredService<ScreenManager>());
         services.AddSingleton(sp => new AssetManager(sp, builder.AssetsRoot));
+        services.AddSingleton<IAssetProvider>(sp => sp.GetRequiredService<AssetManager>());
         services.AddSingleton<IAssetLoader<Image>, ImageLoader>();
         services.AddSingleton<IAssetLoader<Texture>, TextureLoader>();
 

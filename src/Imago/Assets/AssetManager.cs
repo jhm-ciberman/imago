@@ -12,7 +12,7 @@ namespace Imago.Assets;
 /// <summary>
 /// Loads assets and keeps them in memory. It can be used from any thread.
 /// </summary>
-public sealed class AssetManager : IDisposable
+public sealed class AssetManager : IAssetProvider, IDisposable
 {
     private readonly IServiceProvider _services;
 
@@ -48,13 +48,7 @@ public sealed class AssetManager : IDisposable
         return this.TryGet<T>(uri, out var asset) ? asset : this.LoadOnce<T>(uri);
     }
 
-    /// <summary>
-    /// Gets an asset that is already loaded. It never loads the asset.
-    /// </summary>
-    /// <typeparam name="T">The type of the asset.</typeparam>
-    /// <param name="uri">The URI of the asset.</param>
-    /// <returns>The asset.</returns>
-    /// <exception cref="KeyNotFoundException">Thrown if the asset is not loaded with this type.</exception>
+    /// <inheritdoc />
     public T Get<T>(AssetUri uri) where T : class
     {
         return this.TryGet<T>(uri, out var asset)
