@@ -23,10 +23,6 @@ config.json
 # Code Coverage
 coveragereport/
 
-# Include Wavefront .obj files
-!content/**/*.obj
-!res/**/*.obj
-
 # Trace files
 *.nettrace
 *.speedscope.json

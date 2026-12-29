@@ -17,7 +17,7 @@ I built Imago for my game Medieval Life over several years. I'm extracting it so
 - **Retained-mode UI** in the spirit of WPF, with measure/arrange layout, styles, data binding, and over 50 controls out of the box: panels, grids, docks, buttons, text, lists, scroll viewers, images, tooltips, popups, and more.
 - **UI templates** written in XML with C# code-behind, compiled to type-safe partial classes at build time by a Roslyn source generator. Full IntelliSense, zero runtime reflection.
 - **MVVM-friendly** out of the box. UI controls inherit from `ObservableObject` and commands bind naturally. Nothing forces MVVM on you.
-- **Asset manager** with caching, background loading, and custom loaders.
+- **Asset manager** with caching, background loading, and custom loaders. See [Assets](docs/assets.md).
 - **Asset formats**: glTF 2.0 and Wavefront OBJ with skeletal animation, PNG and JPG textures with runtime atlasing, TTF and OTF fonts.
 - **Input**: keyboard, mouse, and gamepad with event and polling APIs. Events route front-to-back through the UI so modal dialogs block input from the scene behind them.
 - **In-game developer console** with commands, autocomplete, and history. Attribute-based command registration. One line to add it to your game.
