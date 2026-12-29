@@ -63,7 +63,7 @@ public static partial class ShaderLoader
     /// </summary>
     /// <remarks>
     /// Set this at application startup if your project stores shaders in a non-default
-    /// location (for example, Medieval Life would set it to <c>"res/shaders/"</c>).
+    /// location (for example, <c>"assets/shaders/"</c>).
     /// The path may be absolute or relative to the working directory.
     /// </remarks>
     public static string AppShadersPath { get; set; } = "shaders/";

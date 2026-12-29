@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime;
+using Imago.Assets;
+using Imago.Assets.Loaders;
 using Imago.Diagnostics;
 using Imago.Input;
 using Imago.Metrics;
@@ -14,6 +16,8 @@ using Microsoft.Extensions.Logging;
 using NeoVeldrid;
 using NeoVeldrid.Sdl2;
 using NeoVeldrid.StartupUtilities;
+using OneImage;
+using Texture = Imago.Textures.Texture;
 
 namespace Imago;
 
@@ -81,6 +85,11 @@ public class Application : IDisposable
     public FrameMetrics Metrics { get; }
 
     /// <summary>
+    /// Gets the asset manager.
+    /// </summary>
+    public AssetManager Assets { get; }
+
+    /// <summary>
     /// Gets the services of the application and its modules.
     /// </summary>
     public IServiceProvider Services => this._services;
@@ -131,6 +140,7 @@ public class Application : IDisposable
         this._services = this.BuildServices(builder);
         Ioc.Default.ConfigureServices(this._services);
         this.Screens = this._services.GetRequiredService<ScreenManager>();
+        this.Assets = this._services.GetRequiredService<AssetManager>();
 
         foreach (var module in builder.Modules)
         {
@@ -186,6 +196,9 @@ public class Application : IDisposable
         services.AddSingleton(typeof(ILogger<>), typeof(Logger<>));
         services.AddSingleton(sp => new ScreenManager(sp, this, builder.Screens.Screens));
         services.AddSingleton<IScreenNavigator>(sp => sp.GetRequiredService<ScreenManager>());
+        services.AddSingleton(sp => new AssetManager(sp, builder.AssetsRoot));
+        services.AddSingleton<IAssetLoader<Image>, ImageLoader>();
+        services.AddSingleton<IAssetLoader<Texture>, TextureLoader>();
 
         foreach (var module in builder.Modules)
         {

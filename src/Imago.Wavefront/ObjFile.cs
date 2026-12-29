@@ -9,12 +9,12 @@ using Imago.Graphics3D.Meshes;
 namespace Imago.Wavefront;
 
 /// <summary>
-/// Reads models and meshes from a Wavefront OBJ file. It does not use the GPU.
+/// An open Wavefront OBJ file. Gives access to its models and meshes. It does not use the GPU.
 /// </summary>
 /// <remarks>
-/// The results keep working after the reader is disposed.
+/// The results keep working after the file is disposed.
 /// </remarks>
-public sealed class ObjReader : IDisposable
+public sealed class ObjFile : IDisposable
 {
     /// <summary>
     /// Gets the names of all the groups in the file.
@@ -33,10 +33,10 @@ public sealed class ObjReader : IDisposable
     private bool _isDisposed;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ObjReader"/> class.
+    /// Initializes a new instance of the <see cref="ObjFile"/> class.
     /// </summary>
     /// <param name="path">The path to the OBJ file.</param>
-    public ObjReader(string path)
+    public ObjFile(string path)
     {
         this._path = path;
 

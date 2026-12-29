@@ -37,6 +37,8 @@ public class ApplicationBuilder
 
     internal bool IsHeadless { get; private set; }
 
+    internal string AssetsRoot { get; private set; } = string.Empty;
+
     internal IReadOnlyList<Module> Modules => this._modules;
 
     internal IReadOnlyList<Action<IServiceCollection>> ServiceRegistrations => this._serviceRegistrations;
@@ -102,6 +104,17 @@ public class ApplicationBuilder
     public ApplicationBuilder WithBackend(GraphicsBackend? backend)
     {
         this.Backend = backend;
+        return this;
+    }
+
+    /// <summary>
+    /// Sets the folder that the paths of the assets start from. The default is the working directory.
+    /// </summary>
+    /// <param name="path">The path of the folder.</param>
+    /// <returns>This builder.</returns>
+    public ApplicationBuilder WithAssetsRoot(string path)
+    {
+        this.AssetsRoot = path;
         return this;
     }
 

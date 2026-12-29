@@ -22,7 +22,8 @@ internal sealed class BasicAnimationGame : Game
     {
         Application.Configure<BasicAnimationGame>()
             .WithTitle("Imago BasicAnimation")
-            .WithModules([new Graphics3DModule()])
+            .WithAssetsRoot(Path.Combine(AppContext.BaseDirectory, "Assets"))
+            .WithModules([new Graphics3DModule(), new GltfModule()])
             .Run();
     }
 
@@ -72,16 +73,14 @@ internal sealed class BasicAnimationGame : Game
         };
         scene.Root.AddChild(floor);
 
-        var assetsDir = Path.Combine(AppContext.BaseDirectory, "Assets");
+        var assets = this.Application.Assets;
 
-        var foxTexture = ImageTexture.Load(Path.Combine(assetsDir, "fox.png"));
         var foxMaterial = Material.Create<StandardMaterial>();
-        foxMaterial.Texture = foxTexture;
+        foxMaterial.Texture = assets.Load<Texture>("fox.png");
         foxMaterial.PixelPerfectShadows = false;
 
-        using var foxReader = new GltfReader(Path.Combine(assetsDir, "fox.gltf"));
-        var foxPrefab = new ModelPrefab(foxReader.ReadModel());
-        var foxAnimations = foxReader.ReadAnimations();
+        var foxPrefab = assets.Load<ModelPrefab>("fox.gltf");
+        var foxAnimations = assets.Load<GltfFile>("fox.gltf").ReadAnimations();
 
         this._players = new AnimationPlayer[3];
         for (int i = 0; i < 3; i++)
