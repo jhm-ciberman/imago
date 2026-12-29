@@ -1,11 +1,13 @@
 using System;
+using System.Buffers;
+using System.Collections.Generic;
 using System.Numerics;
 using Imago.Rendering;
+using Imago.Support.Numerics;
 using NeoVeldrid;
 using OneImage;
 using Color = Imago.Support.Drawing.Color;
 using PixelFormat = NeoVeldrid.PixelFormat;
-using Vector2Int = Imago.Support.Numerics.Vector2Int;
 
 namespace Imago.Textures;
 
@@ -15,6 +17,11 @@ namespace Imago.Textures;
 /// </summary>
 public class Texture : ITexture, ITextureRegion, IDisposable
 {
+    private const int BytesPerPixel = 4;
+
+    // Many small uploads cost more than a single upload of the whole texture.
+    private const int MaxDirtyAreas = 64;
+
     private static Texture? _white = null;
     private static Texture? _black = null;
     private static Texture? _transparent = null;
@@ -78,7 +85,10 @@ public class Texture : ITexture, ITextureRegion, IDisposable
 
     private byte[] _data;
 
-    private bool _isDirty = false;
+    private readonly List<RectInt> _dirtyAreas = [];
+
+    // Protects the data and the dirty areas, because loading threads can write while the render thread uploads.
+    private readonly object _dataLock = new();
 
     private readonly Renderer _renderer;
 
@@ -99,7 +109,7 @@ public class Texture : ITexture, ITextureRegion, IDisposable
             ? (uint)BitOperations.Log2(Math.Min(width, height))
             : mipLevels;
 
-        this._data = new byte[width * height * 4];
+        this._data = new byte[width * height * BytesPerPixel];
         PixelFormat pixelFormat = srgb ? PixelFormat.R8_G8_B8_A8_UNorm_SRgb : PixelFormat.R8_G8_B8_A8_UNorm;
 
         var gd = this._renderer.GraphicsDevice;
@@ -108,7 +118,7 @@ public class Texture : ITexture, ITextureRegion, IDisposable
             pixelFormat, TextureUsage.Sampled | TextureUsage.GenerateMipmaps
         ));
         this.NativeSampler = gd.PointSampler;
-        this.OnTextureDirty();
+        this.MarkAllDirty();
 
         this._renderer.RegisterDisposable(this);
     }
@@ -129,103 +139,187 @@ public class Texture : ITexture, ITextureRegion, IDisposable
     public bool IsDisposed => this.NativeTexture.IsDisposed;
 
     /// <summary>
-    /// Marks the texture as dirty, indicating that its data needs to be re-uploaded to the GPU.
-    /// </summary>
-    protected void OnTextureDirty()
-    {
-        if (this._isDirty) return;
-
-        this._isDirty = true;
-        this._renderer.NotifyTextureDirty(this);
-    }
-
-    /// <summary>
     /// Fills the entire texture with a single color.
     /// </summary>
     /// <param name="fillColor">The color to fill the texture with.</param>
     public void Fill(Color fillColor)
     {
-        for (int i = 0; i < this._data.Length; i += 4)
+        lock (this._dataLock)
         {
-            this._data[i] = fillColor.R;
-            this._data[i + 1] = fillColor.G;
-            this._data[i + 2] = fillColor.B;
-            this._data[i + 3] = fillColor.A;
+            for (int i = 0; i < this._data.Length; i += BytesPerPixel)
+            {
+                this._data[i] = fillColor.R;
+                this._data[i + 1] = fillColor.G;
+                this._data[i + 2] = fillColor.B;
+                this._data[i + 3] = fillColor.A;
+            }
+
+            this.MarkAllDirty();
         }
-        this.OnTextureDirty();
     }
 
     /// <summary>
-    /// Sets the texture data from an <see cref="Image"/>.
+    /// Sets all the pixels of the texture from an <see cref="Image"/>.
     /// </summary>
-    /// <param name="image">The image to upload.</param>
-    public unsafe void SetDataFromImage(Image image)
+    /// <param name="image">The image to copy from. It must have the same size as the texture.</param>
+    /// <exception cref="ArgumentException">Thrown if the image does not have the same size as the texture.</exception>
+    public void SetData(Image image)
+    {
+        this.SetData(image, new RectInt(Vector2Int.Zero, this.Size));
+    }
+
+    /// <summary>
+    /// Sets a region of the texture from the same region of an <see cref="Image"/>.
+    /// </summary>
+    /// <param name="image">The image to copy from. It must have the same size as the texture.</param>
+    /// <param name="area">The region to copy, in pixels.</param>
+    /// <exception cref="ArgumentException">Thrown if the image does not have the same size as the texture.</exception>
+    public void SetData(Image image, RectInt area)
     {
         if (image.Width != this.Width || image.Height != this.Height)
             throw new ArgumentException("Image size does not match texture size.");
 
-        image.CopyPixelsTo(this._data, new ImageRect(0, 0, image.Width, image.Height));
+        int byteCount = area.Width * area.Height * BytesPerPixel;
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(byteCount);
+        Span<byte> pixels = buffer.AsSpan(0, byteCount);
 
-        this.OnTextureDirty();
+        image.CopyPixelsTo(pixels, new ImageRect(area.X, area.Y, area.Width, area.Height));
+        this.SetData(pixels, area);
+
+        ArrayPool<byte>.Shared.Return(buffer);
     }
 
     /// <summary>
-    /// Sets a region of the texture from a byte array of RGBA data.
+    /// Sets a region of the texture from RGBA pixels.
     /// </summary>
-    /// <param name="x">The X coordinate of the top-left corner of the region to update.</param>
-    /// <param name="y">The Y coordinate of the top-left corner of the region to update.</param>
-    /// <param name="width">The width of the region to update.</param>
-    /// <param name="height">The height of the region to update.</param>
-    /// <param name="data">The raw RGBA pixel data.</param>
-    public unsafe void SetDataFromBytes(int x, int y, int width, int height, byte[] data)
+    /// <param name="pixels">The pixels of the region, row by row, with 4 bytes per pixel.</param>
+    /// <param name="area">The region to set, in pixels.</param>
+    /// <exception cref="ArgumentException">Thrown if the region is not inside the texture, or if the number of pixels does not match the region.</exception>
+    public void SetData(ReadOnlySpan<byte> pixels, RectInt area)
     {
-        if (x + width > this.Width || y + height > this.Height)
-            throw new ArgumentException("Texture size does not match data size.");
+        int rowBytes = area.Width * BytesPerPixel;
 
-        if (x == 0 && y == 0 && width == this.Width && height == this.Height)
-        {
-            data.CopyTo(this._data, 0);
-        }
-        else
+        if (!new RectInt(Vector2Int.Zero, this.Size).Contains(area))
+            throw new ArgumentException("The region is not inside the texture.");
+
+        if (pixels.Length != area.Height * rowBytes)
+            throw new ArgumentException("The number of pixels does not match the region.");
+
+        lock (this._dataLock)
         {
             // Copy each row of data into the correct place in the texture
-            for (int row = 0; row < height; row++)
+            for (int row = 0; row < area.Height; row++)
             {
-                var src = new Span<byte>(data, row * width * 4, width * 4);
-                var dest = new Span<byte>(this._data, (int)((y + row) * this.Width * 4 + x * 4), width * 4);
-                src.CopyTo(dest);
+                pixels.Slice(row * rowBytes, rowBytes).CopyTo(this.GetRow(area, row));
+            }
+
+            this.MarkDirty(area);
+        }
+    }
+
+    private void MarkAllDirty()
+    {
+        this.MarkDirty(new RectInt(Vector2Int.Zero, this.Size));
+    }
+
+    private void MarkDirty(RectInt area)
+    {
+        if (this._dirtyAreas.Count == 0)
+        {
+            this._renderer.NotifyTextureDirty(this);
+        }
+
+        for (int i = this._dirtyAreas.Count - 1; i >= 0; i--)
+        {
+            if (this._dirtyAreas[i].Contains(area)) return;
+
+            if (area.Contains(this._dirtyAreas[i]))
+            {
+                this._dirtyAreas.RemoveAt(i);
             }
         }
 
-        this.OnTextureDirty();
+        if (this._dirtyAreas.Count == MaxDirtyAreas)
+        {
+            this._dirtyAreas.Clear();
+            area = new RectInt(Vector2Int.Zero, this.Size);
+        }
+
+        this._dirtyAreas.Add(area);
+    }
+
+    private Span<byte> GetRow(RectInt area, int row)
+    {
+        int start = ((area.Y + row) * (int)this.Width + area.X) * BytesPerPixel;
+        return this._data.AsSpan(start, area.Width * BytesPerPixel);
     }
 
     /// <summary>
-    /// Uploads the texture data to the GPU if it is dirty.
+    /// Uploads the texture data that changed since the last upload to the GPU.
     /// </summary>
     /// <param name="cl">The command list to use for the upload.</param>
-    public void Update(CommandList cl)
+    internal void Update(CommandList cl)
     {
-        if (!this._isDirty) return;
-        this._isDirty = false;
-
-        var gd = Renderer.Instance.GraphicsDevice;
-        if (this.Width != this.NativeTexture.Width || this.Height != this.NativeTexture.Height)
+        lock (this._dataLock)
         {
-            this.NativeTexture.Dispose();
-            this.NativeTexture = gd.ResourceFactory.CreateTexture(TextureDescription.Texture2D(
-                this.Width, this.Height, this.MipLevels, 1,
-                PixelFormat.R8_G8_B8_A8_UNorm, TextureUsage.Sampled | TextureUsage.GenerateMipmaps
-            ));
-        }
+            if (this._dirtyAreas.Count == 0) return;
 
-        gd.UpdateTexture(this.NativeTexture, this._data,
-            x: 0, y: 0, z: 0,
-            width: this.Width, height: this.Height, depth: 1,
-            arrayLayer: 0, mipLevel: 0);
+            this.RecreateNativeTextureIfResized();
+
+            foreach (RectInt area in this._dirtyAreas)
+            {
+                this.UploadArea(area);
+            }
+
+            this._dirtyAreas.Clear();
+        }
 
         if (this.MipLevels > 1)
             cl.GenerateMipmaps(this.NativeTexture);
+    }
+
+    private void RecreateNativeTextureIfResized()
+    {
+        if (this.Width == this.NativeTexture.Width && this.Height == this.NativeTexture.Height) return;
+
+        PixelFormat pixelFormat = this.NativeTexture.Format;
+        this.NativeTexture.Dispose();
+        this.NativeTexture = this._renderer.GraphicsDevice.ResourceFactory.CreateTexture(TextureDescription.Texture2D(
+            this.Width, this.Height, this.MipLevels, 1,
+            pixelFormat, TextureUsage.Sampled | TextureUsage.GenerateMipmaps
+        ));
+    }
+
+    private void UploadArea(RectInt area)
+    {
+        if (area.Size == this.Size)
+        {
+            this.UploadPixels(area, this._data);
+            return;
+        }
+
+        // The GPU needs the rows of the area packed together, without the rest of the texture between them.
+        int rowBytes = area.Width * BytesPerPixel;
+        int byteCount = area.Height * rowBytes;
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(byteCount);
+        Span<byte> pixels = buffer.AsSpan(0, byteCount);
+
+        for (int row = 0; row < area.Height; row++)
+        {
+            this.GetRow(area, row).CopyTo(pixels.Slice(row * rowBytes, rowBytes));
+        }
+
+        this.UploadPixels(area, pixels);
+
+        ArrayPool<byte>.Shared.Return(buffer);
+    }
+
+    private void UploadPixels(RectInt area, ReadOnlySpan<byte> pixels)
+    {
+        this._renderer.GraphicsDevice.UpdateTexture(this.NativeTexture, pixels,
+            x: (uint)area.X, y: (uint)area.Y, z: 0,
+            width: (uint)area.Width, height: (uint)area.Height, depth: 1,
+            arrayLayer: 0, mipLevel: 0);
     }
 
     /// <summary>
@@ -238,10 +332,15 @@ public class Texture : ITexture, ITextureRegion, IDisposable
     /// <param name="height">The new height in pixels.</param>
     public void Resize(uint width, uint height)
     {
-        this.Width = width;
-        this.Height = height;
-        this._data = new byte[width * height * 4];
-        this.OnTextureDirty();
+        lock (this._dataLock)
+        {
+            this.Width = width;
+            this.Height = height;
+            this._data = new byte[width * height * BytesPerPixel];
+            this._dirtyAreas.Clear();
+            this.MarkAllDirty();
+        }
+
         this.Resized?.Invoke(this, EventArgs.Empty);
     }
 

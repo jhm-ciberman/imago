@@ -16,7 +16,7 @@ public class ImageTexture : Texture
     public ImageTexture(Image image, bool srgb = true)
         : base((uint)image.Width, (uint)image.Height, 0, srgb)
     {
-        this.SetDataFromImage(image);
+        this.SetData(image);
     }
 
     /// <summary>

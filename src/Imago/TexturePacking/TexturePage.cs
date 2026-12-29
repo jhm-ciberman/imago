@@ -17,11 +17,6 @@ public class TexturePage : IDisposable
     private readonly BinPacker _binPacker;
 
     /// <summary>
-    /// Whether the atlas texture is dirty and needs to be updated.
-    /// </summary>
-    public bool IsDirty { get; private set; } = false;
-
-    /// <summary>
     /// The canvas that will be used to store the atlas.
     /// </summary>
     public Canvas Canvas { get; }
@@ -57,18 +52,6 @@ public class TexturePage : IDisposable
     }
 
     /// <summary>
-    /// Apply the changes to the texture.
-    /// </summary>
-    public void Apply()
-    {
-        if (this.IsDirty)
-        {
-            this.Texture.SetDataFromImage(this.Canvas.AsImage());
-            this.IsDirty = false;
-        }
-    }
-
-    /// <summary>
     /// Try to add an element to the atlas. Returns a result object containing the UV coordinates of the element.
     /// The method returns false if the element cannot be added to the atlas.
     /// </summary>
@@ -95,8 +78,7 @@ public class TexturePage : IDisposable
 
         coords *= this._tileSize;
 
-        operation.Draw(this.Canvas, coords);
-        this.IsDirty = true;
+        this.Draw(operation, coords);
 
         Vector2 imgSize = new Vector2(this.Canvas.Width, this.Canvas.Height);
         Vector2 uvTopLeft = coords / imgSize;
@@ -139,7 +121,8 @@ public class TexturePage : IDisposable
 
         this._binPacker.Release(new Vector2Int(x, y), new Vector2Int(w, h));
 
-        // Clear the released region so freed slots are visible in atlas dumps
+        // Clear the released region so freed slots are visible in atlas dumps.
+        // The texture doesn't need it, because nothing draws a freed slot.
         var pixelTopLeft = packedTexture.PixelTopLeft;
         var region = new ImageRect(pixelTopLeft.X, pixelTopLeft.Y, size.X, size.Y);
         using (var pixels = this.Canvas.Lock<Rgba32>(region, LockAccess.Write))
@@ -149,8 +132,6 @@ public class TexturePage : IDisposable
                 pixels.GetRow(row).Fill(new Rgba32(255, 0, 255, 255));
             }
         }
-
-        this.IsDirty = true;
     }
 
 
@@ -177,8 +158,13 @@ public class TexturePage : IDisposable
             throw new InvalidOperationException("The packed texture has not enough size to contain the operation.");
         }
 
-        operation.Draw(this.Canvas, packedTexture.PixelTopLeft);
-        this.IsDirty = true;
+        this.Draw(operation, packedTexture.PixelTopLeft);
+    }
+
+    private void Draw(IDrawOperation operation, Vector2Int position)
+    {
+        operation.Draw(this.Canvas, position);
+        this.Texture.SetData(this.Canvas.AsImage(), new RectInt(position, operation.Size));
     }
 
     /// <summary>

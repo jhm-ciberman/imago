@@ -35,11 +35,6 @@ public class TextureGroup : IDisposable
     public event EventHandler<TexturePage>? PageAdded;
 
     /// <summary>
-    /// Occurs when the group has pending changes that need to be uploaded to the GPU.
-    /// </summary>
-    public event EventHandler? FlushRequested;
-
-    /// <summary>
     /// Gets the name of the texture group.
     /// </summary>
     public string Name { get; } = string.Empty;
@@ -68,8 +63,6 @@ public class TextureGroup : IDisposable
     private readonly List<TexturePage> _pages = new(1);
 
     private readonly Dictionary<PackedTexture, TexturePage> _packedTexturesPages = new();
-
-    private bool _flushRequested = false;
 
     private readonly object _packLock = new();
 
@@ -145,7 +138,6 @@ public class TextureGroup : IDisposable
             if (currentPage.TryPack(unpackedTexture, out packedTexture))
             {
                 this._packedTexturesPages.Add(packedTexture, currentPage);
-                this.RequestFlush();
                 return packedTexture;
             }
         }
@@ -157,7 +149,6 @@ public class TextureGroup : IDisposable
         if (page.TryPack(unpackedTexture, out packedTexture))
         {
             this._packedTexturesPages.Add(packedTexture, page);
-            this.RequestFlush();
             return packedTexture;
         }
 
@@ -178,52 +169,9 @@ public class TextureGroup : IDisposable
     }
 
     /// <summary>
-    /// Requests that the texture group be flushed to update its packed texture.
-    /// </summary>
-    protected void RequestFlush()
-    {
-        if (!this._flushRequested)
-        {
-            this._flushRequested = true;
-            this.FlushRequested?.Invoke(this, EventArgs.Empty);
-        }
-    }
-
-    /// <summary>
     /// Gets a read-only list of all texture pages in the group.
     /// </summary>
     public IReadOnlyList<TexturePage> Pages => this._pages;
-
-    /// <summary>
-    /// Applies all pending packing and redraw operations to the GPU textures.
-    /// </summary>
-    public void FlushChanges()
-    {
-        lock (this._packLock)
-        {
-            if (!this._flushRequested) return;
-            this._flushRequested = false;
-
-            foreach (var currentPage in this._pages)
-            {
-                currentPage.Apply();
-            }
-        }
-    }
-
-    /// <summary>
-    /// Applies the pending packing and redraw operations of every existing texture group to the GPU textures.
-    /// </summary>
-    public static void FlushAll()
-    {
-        lock (_allGroupsLock)
-        {
-            foreach (var group in _allGroups)
-            {
-                group.FlushChanges();
-            }
-        }
-    }
 
     /// <summary>
     /// Releases a packed texture, making its space available for new textures.
@@ -241,9 +189,6 @@ public class TextureGroup : IDisposable
 
             page.Release(packedTexture);
             this._packedTexturesPages.Remove(packedTexture);
-
-            // No need to flush changes. We will keep the old texture pixels
-            // in the atlas until it's overwritten by a new texture.
         }
     }
 
@@ -264,7 +209,6 @@ public class TextureGroup : IDisposable
             }
 
             page.Redraw(packedTexture, drawOperation);
-            this.RequestFlush();
         }
     }
 
