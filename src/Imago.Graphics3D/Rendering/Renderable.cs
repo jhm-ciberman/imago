@@ -358,7 +358,7 @@ internal class Renderable : IDisposable
     /// </summary>
     public void InvalidatePipeline()
     {
-        if (this._pipelineDirty) return;
+        if (this._pipelineDirty || this.IsDisposed) return;
 
         this._pipelineDirty = true;
         this._layer?.NotifyRenderablePipelineDirty(this);
@@ -605,6 +605,7 @@ internal class Renderable : IDisposable
 
         this.RenderQueues = RenderQueues.None;
         this._material?.RemoveRenderable(this);
+        this.Layer = null;
         this._pipelineDirty = false;
         this._transformDataBlock.Dispose();
         this._instanceDataBlock.Dispose();
