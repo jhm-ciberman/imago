@@ -52,6 +52,8 @@ public abstract class Material : IDisposable
 
     private readonly BindableResource[] _resources;
     private readonly Renderer _renderer;
+    private readonly HashSet<Renderable> _renderables = [];
+    private readonly object _renderablesLock = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Material"/> class.
@@ -258,13 +260,50 @@ public abstract class Material : IDisposable
         {
             if ((this.RenderFlags & flags) == flags) return false;
             this.RenderFlags |= flags;
+            this.InvalidateRenderables();
             return true;
         }
         else
         {
             if ((this.RenderFlags & flags) == 0) return false;
             this.RenderFlags &= ~flags;
+            this.InvalidateRenderables();
             return true;
+        }
+    }
+
+    private void InvalidateRenderables()
+    {
+        lock (this._renderablesLock)
+        {
+            foreach (var renderable in this._renderables)
+            {
+                renderable.InvalidatePipeline();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Registers a renderable that uses this material, so it is updated when the render flags change.
+    /// </summary>
+    /// <param name="renderable">The renderable to add.</param>
+    internal void AddRenderable(Renderable renderable)
+    {
+        lock (this._renderablesLock)
+        {
+            this._renderables.Add(renderable);
+        }
+    }
+
+    /// <summary>
+    /// Removes a renderable that no longer uses this material.
+    /// </summary>
+    /// <param name="renderable">The renderable to remove.</param>
+    internal void RemoveRenderable(Renderable renderable)
+    {
+        lock (this._renderablesLock)
+        {
+            this._renderables.Remove(renderable);
         }
     }
 

@@ -255,7 +255,13 @@ internal class Renderable : IDisposable
         set
         {
             if (this._material == value) return;
+            this._material?.RemoveRenderable(this);
             this._material = value;
+
+            if (!this.IsDisposed)
+            {
+                this._material?.AddRenderable(this);
+            }
 
             this.InvalidatePipeline();
         }
@@ -598,6 +604,7 @@ internal class Renderable : IDisposable
         if (this.IsDisposed) return;
 
         this.RenderQueues = RenderQueues.None;
+        this._material?.RemoveRenderable(this);
         this._pipelineDirty = false;
         this._transformDataBlock.Dispose();
         this._instanceDataBlock.Dispose();
