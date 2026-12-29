@@ -118,7 +118,11 @@ public class Texture : ITexture, ITextureRegion, IDisposable
             pixelFormat, TextureUsage.Sampled | TextureUsage.GenerateMipmaps
         ));
         this.NativeSampler = gd.PointSampler;
-        this.MarkAllDirty();
+
+        lock (this._dataLock)
+        {
+            this.MarkAllDirty();
+        }
 
         this._renderer.RegisterDisposable(this);
     }
@@ -173,7 +177,7 @@ public class Texture : ITexture, ITextureRegion, IDisposable
     /// </summary>
     /// <param name="image">The image to copy from. It must have the same size as the texture.</param>
     /// <param name="area">The region to copy, in pixels.</param>
-    /// <exception cref="ArgumentException">Thrown if the image does not have the same size as the texture.</exception>
+    /// <exception cref="ArgumentException">Thrown if the image does not have the same size as the texture, or if the region is not inside the texture.</exception>
     public void SetData(Image image, RectInt area)
     {
         if (image.Width != this.Width || image.Height != this.Height)
