@@ -19,7 +19,7 @@ I built Imago for my game Medieval Life over several years. I'm extracting it so
 - **MVVM-friendly** out of the box. UI controls inherit from `ObservableObject` and commands bind naturally. Nothing forces MVVM on you.
 - **Asset manager** with caching, background loading, and custom loaders. See [Assets](docs/assets.md).
 - **Asset formats**: glTF 2.0 and Wavefront OBJ with skeletal animation, PNG and JPG textures with runtime atlasing, TTF and OTF fonts.
-- **Input**: keyboard, mouse, and gamepad with event and polling APIs. Events route front-to-back through the UI so modal dialogs block input from the scene behind them.
+- **Input**: keyboard and mouse with event and polling APIs. Events route front-to-back through the UI so modal dialogs block input from the scene behind them.
 - **In-game developer console** with commands, autocomplete, and history. Attribute-based command registration. One line to add it to your game.
 - **Scripted screenshots** with scenarios: drive the game from a script, headless, with real mouse and keyboard input, and save what it shows.
 - **Live scenarios**: keep the game open and send it C# commands over HTTP, one at a time.
