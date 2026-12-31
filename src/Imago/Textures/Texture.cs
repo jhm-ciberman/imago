@@ -83,6 +83,8 @@ public class Texture : ITexture, ITextureRegion, IDisposable
     /// </summary>
     public uint MipLevels { get; protected set; }
 
+    private readonly uint _requestedMipLevels;
+
     private byte[] _data;
 
     private readonly List<RectInt> _dirtyAreas = [];
@@ -97,17 +99,15 @@ public class Texture : ITexture, ITextureRegion, IDisposable
     /// </summary>
     /// <param name="width">The width of the texture in pixels.</param>
     /// <param name="height">The height of the texture in pixels.</param>
-    /// <param name="mipLevels">The number of mipmap levels. If 0, a full mipmap chain is generated.</param>
+    /// <param name="mipLevels">The number of mipmap levels. If 0, a full mipmap chain is generated. If the texture is too small for this number, it gets fewer levels.</param>
     /// <param name="srgb">A value indicating whether the texture uses the sRGB color space.</param>
     public Texture(uint width, uint height, uint mipLevels = 0, bool srgb = true)
     {
         this._renderer = Renderer.Instance;
         this.Width = width;
         this.Height = height;
-
-        this.MipLevels = mipLevels == 0
-            ? (uint)BitOperations.Log2(Math.Min(width, height))
-            : mipLevels;
+        this._requestedMipLevels = mipLevels;
+        this.MipLevels = GetValidMipLevels(mipLevels, width, height);
 
         this._data = new byte[width * height * BytesPerPixel];
         PixelFormat pixelFormat = srgb ? PixelFormat.R8_G8_B8_A8_UNorm_SRgb : PixelFormat.R8_G8_B8_A8_UNorm;
@@ -141,6 +141,17 @@ public class Texture : ITexture, ITextureRegion, IDisposable
     /// Gets a value indicating whether this texture has been disposed.
     /// </summary>
     public bool IsDisposed => this.NativeTexture.IsDisposed;
+
+    internal static uint GetValidMipLevels(uint requestedMipLevels, uint width, uint height)
+    {
+        if (requestedMipLevels == 0)
+        {
+            return (uint)int.Max(1, BitOperations.Log2(uint.Min(width, height)));
+        }
+
+        uint maxMipLevels = (uint)BitOperations.Log2(uint.Max(width, height)) + 1;
+        return uint.Min(requestedMipLevels, maxMipLevels);
+    }
 
     /// <summary>
     /// Fills the entire texture with a single color.
@@ -330,7 +341,7 @@ public class Texture : ITexture, ITextureRegion, IDisposable
     /// Resizes the texture.
     /// </summary>
     /// <remarks>
-    /// This operation discards the current texture content.
+    /// This operation discards the current texture content. The number of mipmap levels can change to fit the new size.
     /// </remarks>
     /// <param name="width">The new width in pixels.</param>
     /// <param name="height">The new height in pixels.</param>
@@ -340,6 +351,7 @@ public class Texture : ITexture, ITextureRegion, IDisposable
         {
             this.Width = width;
             this.Height = height;
+            this.MipLevels = GetValidMipLevels(this._requestedMipLevels, width, height);
             this._data = new byte[width * height * BytesPerPixel];
             this._dirtyAreas.Clear();
             this.MarkAllDirty();
