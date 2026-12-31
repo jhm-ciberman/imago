@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Imago.DevConsole;
@@ -98,6 +99,23 @@ public abstract class ConsoleCommand
     }
 
     /// <summary>
+    /// Adds a required argument with a list of known values. The console suggests them while the user types.
+    /// </summary>
+    /// <param name="name">The argument name.</param>
+    /// <param name="description">The argument description.</param>
+    /// <param name="values">Returns the known values. It is called each time the values are needed.</param>
+    /// <param name="allowsOtherValues">Whether the user can type a value that is not in the list.</param>
+    protected void AddArgument(
+        string name,
+        string description,
+        Func<IEnumerable<ArgumentValue>> values,
+        bool allowsOtherValues = false
+    )
+    {
+        this._arguments.Add(new CommandArgument(name, description, isRequired: true, values, allowsOtherValues));
+    }
+
+    /// <summary>
     /// Adds an optional argument to the command.
     /// </summary>
     /// <param name="name">The argument name.</param>
@@ -106,6 +124,23 @@ public abstract class ConsoleCommand
     protected void AddOptionalArgument(string name, string description, string? defaultValue = null)
     {
         this._arguments.Add(new CommandArgument(name, description, isRequired: false, defaultValue));
+    }
+
+    /// <summary>
+    /// Adds an optional argument with a list of known values. The console suggests them while the user types.
+    /// </summary>
+    /// <param name="name">The argument name.</param>
+    /// <param name="description">The argument description.</param>
+    /// <param name="values">Returns the known values. It is called each time the values are needed.</param>
+    /// <param name="allowsOtherValues">Whether the user can type a value that is not in the list.</param>
+    protected void AddOptionalArgument(
+        string name,
+        string description,
+        Func<IEnumerable<ArgumentValue>> values,
+        bool allowsOtherValues = false
+    )
+    {
+        this._arguments.Add(new CommandArgument(name, description, isRequired: false, values, allowsOtherValues));
     }
 
     /// <summary>
@@ -118,7 +153,7 @@ public abstract class ConsoleCommand
 
         foreach (var arg in this._arguments)
         {
-            usage += arg.IsRequired ? $" <{arg.Name}>" : $" [{arg.Name}]";
+            usage += $" {arg.GetUsage()}";
         }
 
         return usage;

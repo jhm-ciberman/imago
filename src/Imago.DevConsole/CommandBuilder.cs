@@ -59,6 +59,25 @@ public class CommandBuilder
     }
 
     /// <summary>
+    /// Adds a required argument with a list of known values. The console suggests them while the user types.
+    /// </summary>
+    /// <param name="name">The argument name.</param>
+    /// <param name="description">The argument description.</param>
+    /// <param name="values">Returns the known values. It is called each time the values are needed.</param>
+    /// <param name="allowsOtherValues">Whether the user can type a value that is not in the list.</param>
+    /// <returns>This builder for chaining.</returns>
+    public CommandBuilder WithArgument(
+        string name,
+        string description,
+        Func<IEnumerable<ArgumentValue>> values,
+        bool allowsOtherValues = false
+    )
+    {
+        this._arguments.Add(new CommandArgument(name, description, isRequired: true, values, allowsOtherValues));
+        return this;
+    }
+
+    /// <summary>
     /// Adds an optional argument.
     /// </summary>
     /// <param name="name">The argument name.</param>
@@ -68,6 +87,25 @@ public class CommandBuilder
     public CommandBuilder WithOptionalArgument(string name, string description, string? defaultValue = null)
     {
         this._arguments.Add(new CommandArgument(name, description, isRequired: false, defaultValue));
+        return this;
+    }
+
+    /// <summary>
+    /// Adds an optional argument with a list of known values. The console suggests them while the user types.
+    /// </summary>
+    /// <param name="name">The argument name.</param>
+    /// <param name="description">The argument description.</param>
+    /// <param name="values">Returns the known values. It is called each time the values are needed.</param>
+    /// <param name="allowsOtherValues">Whether the user can type a value that is not in the list.</param>
+    /// <returns>This builder for chaining.</returns>
+    public CommandBuilder WithOptionalArgument(
+        string name,
+        string description,
+        Func<IEnumerable<ArgumentValue>> values,
+        bool allowsOtherValues = false
+    )
+    {
+        this._arguments.Add(new CommandArgument(name, description, isRequired: false, values, allowsOtherValues));
         return this;
     }
 

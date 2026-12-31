@@ -45,42 +45,47 @@ public class CommandContext
     /// Gets an argument value as an integer.
     /// </summary>
     /// <param name="name">The argument name.</param>
-    /// <param name="defaultValue">The default value if parsing fails.</param>
+    /// <param name="defaultValue">The value to return when the user did not give the argument.</param>
     /// <returns>The parsed integer value.</returns>
+    /// <exception cref="CommandException">The user typed something that is not a whole number.</exception>
     public int GetInt(string name, int defaultValue = 0)
     {
-        if (this._arguments.TryGetValue(name, out var value) &&
-            int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result))
+        if (!this._arguments.TryGetValue(name, out var value)) return defaultValue;
+
+        if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result))
         {
-            return result;
+            throw new CommandException($"Invalid {name}: '{value}'. It must be a whole number.");
         }
 
-        return defaultValue;
+        return result;
     }
 
     /// <summary>
     /// Gets an argument value as a float.
     /// </summary>
     /// <param name="name">The argument name.</param>
-    /// <param name="defaultValue">The default value if parsing fails.</param>
+    /// <param name="defaultValue">The value to return when the user did not give the argument.</param>
     /// <returns>The parsed float value.</returns>
+    /// <exception cref="CommandException">The user typed something that is not a number.</exception>
     public float GetFloat(string name, float defaultValue = 0f)
     {
-        if (this._arguments.TryGetValue(name, out var value) &&
-            float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var result))
+        if (!this._arguments.TryGetValue(name, out var value)) return defaultValue;
+
+        if (!float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var result))
         {
-            return result;
+            throw new CommandException($"Invalid {name}: '{value}'. It must be a number.");
         }
 
-        return defaultValue;
+        return result;
     }
 
     /// <summary>
     /// Gets an argument value as a boolean.
     /// </summary>
     /// <param name="name">The argument name.</param>
-    /// <param name="defaultValue">The default value if parsing fails.</param>
+    /// <param name="defaultValue">The value to return when the user did not give the argument.</param>
     /// <returns>The parsed boolean value.</returns>
+    /// <exception cref="CommandException">The user typed something that is not on or off.</exception>
     public bool GetBool(string name, bool defaultValue = false)
     {
         if (!this._arguments.TryGetValue(name, out var value))
@@ -92,7 +97,7 @@ public class CommandContext
         {
             "true" or "1" or "yes" or "on" => true,
             "false" or "0" or "no" or "off" => false,
-            _ => defaultValue
+            _ => throw new CommandException($"Invalid {name}: '{value}'. It must be on or off.")
         };
     }
 
@@ -124,6 +129,7 @@ public class CommandContext
     /// <param name="argName">The argument name.</param>
     /// <param name="current">The current value to invert if no argument is provided.</param>
     /// <returns>The resolved boolean value.</returns>
+    /// <exception cref="CommandException">The user typed something that is not on or off.</exception>
     public bool ResolveToggle(string argName, bool current)
     {
         return this.HasArgument(argName) ? this.GetBool(argName) : !current;

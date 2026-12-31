@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Imago.DevConsole;
@@ -5,14 +6,25 @@ namespace Imago.DevConsole;
 /// <summary>
 /// Built-in command that displays help information.
 /// </summary>
-internal sealed class HelpCommand : ConsoleCommand
+/// <param name="registry">The commands to show help for.</param>
+internal sealed class HelpCommand(CommandRegistry registry) : ConsoleCommand
 {
     /// <inheritdoc />
     protected override void Configure()
     {
         this.SetName("help");
         this.SetDescription("Shows available commands or help for a specific command");
-        this.AddOptionalArgument("command", "The command to get help for");
+        this.AddOptionalArgument("command", "The command to get help for", this.GetCommandNames, allowsOtherValues: true);
+    }
+
+    private IEnumerable<ArgumentValue> GetCommandNames()
+    {
+        return registry.Commands
+            .Where(command => !command.IsHidden)
+            .Select(command => command.Names[0])
+            .Distinct()
+            .Order()
+            .Select(name => new ArgumentValue(name));
     }
 
     /// <inheritdoc />
@@ -35,11 +47,11 @@ internal sealed class HelpCommand : ConsoleCommand
         console.WriteLine("Available commands:");
         console.WriteLine("");
 
-        var categories = console.Registry.GetTopLevelCommands().ToList();
+        var categories = registry.GetTopLevelCommands().ToList();
 
         foreach (var category in categories)
         {
-            var commands = console.Registry.GetCommandsInCategory(category)
+            var commands = registry.GetCommandsInCategory(category)
                 .Where(c => !c.IsHidden)
                 .ToList();
 
@@ -68,11 +80,13 @@ internal sealed class HelpCommand : ConsoleCommand
 
     private void ShowCommandHelp(DeveloperConsole console, string commandName)
     {
-        var commands = console.Registry.GetCommandsWithPrefix(commandName).ToList();
+        var commands = registry.GetCommandsWithPrefix(commandName).ToList();
 
         if (commands.Count == 0)
         {
-            console.WriteError($"Unknown command: {commandName}");
+            var similar = registry.FindSimilarCommands(commandName);
+            var hint = similar.Count > 0 ? $" Did you mean: {string.Join(", ", similar)}?" : string.Empty;
+            console.WriteError($"Unknown command: {commandName}.{hint}");
             return;
         }
 
