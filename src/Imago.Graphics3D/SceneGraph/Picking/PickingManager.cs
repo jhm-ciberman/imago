@@ -8,22 +8,23 @@ using Imago.Input;
 namespace Imago.Graphics3D.SceneGraph.Picking;
 
 /// <summary>
-/// This class is responsible for managing a list of pickable objects and assigning them unique IDs.
+/// Finds the object of a scene that is under the mouse cursor.
 /// </summary>
 public class PickingManager
 {
-    /// <summary>
-    /// Gets the singleton instance of the picking manager.
-    /// </summary>
-    public static PickingManager Instance { get; } = new PickingManager();
-
     /// <summary>
     /// Occurs when the currently selected pickable object changes.
     /// </summary>
     public event EventHandler? PickableTargetChanged;
 
     private readonly Dictionary<uint, IPickable> _pickables = new Dictionary<uint, IPickable>();
-    private uint _nextId = 1;
+
+    private readonly List<IPickingListener> _listeners = new();
+
+    /// <summary>
+    /// The next free id. All the scenes share it, because they draw their ids into the same picking texture.
+    /// </summary>
+    private static uint _nextId = 1;
 
     /// <summary>
     /// Gets or sets the currently highlighted pickable object.
@@ -64,9 +65,9 @@ public class PickingManager
         if (pickable.PickId != 0)
             throw new InvalidOperationException("The pickable object already has an ID assigned.");
 
-        pickable.PickId = this._nextId;
-        this._pickables.Add(this._nextId, pickable);
-        this._nextId++;
+        pickable.PickId = _nextId;
+        this._pickables.Add(_nextId, pickable);
+        _nextId++;
     }
 
     /// <summary>
@@ -88,6 +89,7 @@ public class PickingManager
             this.HighlightedPickable = null;
             this.PickableTarget?.MouseLeave();
             this.PickableTarget = null;
+            this.NotifyListeners();
         }
     }
 
@@ -113,10 +115,12 @@ public class PickingManager
     /// Updates the picking manager.
     /// </summary>
     /// <param name="camera">The camera used for picking.</param>
-    /// <param name="isCursorOverUi">Whether the cursor is currently over a UI element.</param>
-    public void Update(Camera? camera, bool isCursorOverUi)
+    /// <param name="pickId">The pick id under the cursor, from any scene, or 0 if there is none.</param>
+    /// <param name="isCursorBlocked">Whether something stops the cursor from reaching the scene, such as a GUI element.</param>
+    public void Update(Camera? camera, uint pickId, bool isCursorBlocked)
     {
-        var newTarget = this.GetPickableView(camera, isCursorOverUi, out var hitInfo);
+        this.HighlightedPickable = this.GetPickable(pickId);
+        var newTarget = this.GetPickableView(camera, isCursorBlocked, out var hitInfo);
 
         this.HitInfo = hitInfo;
 
@@ -131,20 +135,49 @@ public class PickingManager
 
             this.PickableTarget = newTarget;
         }
+
+        // An id that this scene doesn't know is from another scene, which tells the listeners itself.
+        bool isInAnotherScene = pickId != 0 && this.HighlightedPickable == null;
+        if (!isInAnotherScene)
+        {
+            this.NotifyListeners();
+        }
+    }
+
+    internal void AddListener(IPickingListener listener)
+    {
+        this._listeners.Add(listener);
+    }
+
+    internal void RemoveListener(IPickingListener listener)
+    {
+        this._listeners.Remove(listener);
+    }
+
+    private void NotifyListeners()
+    {
+        // A listener can mount or unmount other listeners while it is called.
+        for (int i = this._listeners.Count - 1; i >= 0; i--)
+        {
+            if (i < this._listeners.Count)
+            {
+                this._listeners[i].HandlePicking(this.PickableTarget, this.HitInfo);
+            }
+        }
     }
 
     /// <summary>
     /// Returns the pickable view that is currently under the mouse cursor.
     /// </summary>
     /// <param name="camera">The camera used for picking.</param>
-    /// <param name="isCursorOverUi">Whether the cursor is currently over a UI element.</param>
+    /// <param name="isCursorBlocked">Whether something stops the cursor from reaching the scene, such as a GUI element.</param>
     /// <param name="hitInfo">The hit info that was used to find the pickable.</param>
     /// <returns>The pickable view that is currently under the mouse cursor.</returns>
-    private IPickableTarget? GetPickableView(Camera? camera, bool isCursorOverUi, out HitInfo hitInfo)
+    private IPickableTarget? GetPickableView(Camera? camera, bool isCursorBlocked, out HitInfo hitInfo)
     {
         hitInfo = default;
         if (camera == null) return null;
-        if (isCursorOverUi) return null; // This is super hacky but whatever.
+        if (isCursorBlocked) return null; // This is super hacky but whatever.
 
         if (this.HighlightedPickable is not RenderNode3D selectedRenderNode)
             return null;

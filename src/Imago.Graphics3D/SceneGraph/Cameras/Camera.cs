@@ -49,10 +49,9 @@ public abstract class Camera
     }
 
     /// <summary>
-    /// Gets or sets the clear color of the camera.
+    /// Gets or sets the background color. If null, what was drawn before the scene stays visible.
     /// </summary>
-    public ColorF? ClearColor { get; set; } = new ColorF(0.84f, 0.84f, 0.86f, 1.0f);
-
+    public ColorF? ClearColor { get; set; }
 
     /// <summary>
     /// Gets or sets the camera that will be used to apply frustum culling. By default, this is the camera itself.

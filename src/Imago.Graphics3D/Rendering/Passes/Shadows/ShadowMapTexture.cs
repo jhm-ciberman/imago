@@ -1,106 +1,67 @@
 using System;
-using CommunityToolkit.Diagnostics;
 using Imago.Rendering;
-using Imago.Textures;
 using NeoVeldrid;
 
 namespace Imago.Graphics3D.Rendering.Passes.Shadows;
 
-internal class ShadowMapTexture : ITexture, IDisposable
+internal class ShadowMapTexture : IDisposable
 {
+    private const PixelFormat Format = PixelFormat.R32_Float;
+
     /// <summary>
-    /// Occurs when the texture is resized.
+    /// Occurs when the texture is about to be disposed.
     /// </summary>
-    public event EventHandler? Resized;
+    public event EventHandler? Disposing;
 
-    uint ITexture.Width => this.Size;
+    /// <summary>
+    /// Gets the output description of the framebuffers of every shadow map texture.
+    /// </summary>
+    public static OutputDescription OutputDescription { get; } = new OutputDescription(new OutputAttachmentDescription(Format));
 
-    uint ITexture.Height => this.Size;
+    public uint Size { get; }
 
-    public uint Size { get; private set; }
+    public uint CascadesCount { get; }
 
-    public uint CascadesCount { get; private set; }
+    public NeoVeldrid.Texture NativeTexture { get; }
 
-    public NeoVeldrid.Texture NativeTexture { get; private set; }
+    public Sampler ShadowSampler { get; }
 
-    public Sampler NativeSampler { get; private set; }
-
-    public Sampler ShadowSampler { get; private set; }
-
-    public Framebuffer[] Framebuffers { get; private set; }
-
-    private readonly Renderer _renderer;
+    public Framebuffer[] Framebuffers { get; }
 
     internal ShadowMapTexture(uint size, uint cascadesCount)
     {
-        var gd = Renderer.Instance.GraphicsDevice;
-        this._renderer = Renderer.Instance;
+        var factory = Renderer.Instance.GraphicsDevice.ResourceFactory;
         this.Size = size;
         this.CascadesCount = cascadesCount;
-        this.NativeTexture = gd.ResourceFactory.CreateTexture(TextureDescription.Texture2D(this.Size, this.Size, 1, this.CascadesCount, PixelFormat.R32_Float, TextureUsage.DepthStencil | TextureUsage.Sampled));
+        this.NativeTexture = factory.CreateTexture(TextureDescription.Texture2D(size, size, 1, cascadesCount, Format, TextureUsage.DepthStencil | TextureUsage.Sampled));
 
-        this.NativeSampler = gd.LinearSampler;
-
-        this.ShadowSampler = gd.ResourceFactory.CreateSampler(new SamplerDescription(
+        this.ShadowSampler = factory.CreateSampler(new SamplerDescription(
             SamplerAddressMode.Border, SamplerAddressMode.Border, SamplerAddressMode.Border,
             SamplerFilter.MinLinear_MagLinear_MipPoint,
             ComparisonKind.Greater,
             0, 0, 0, 0, SamplerBorderColor.OpaqueWhite
         ));
 
-        this.Framebuffers = new Framebuffer[this.CascadesCount];
+        this.Framebuffers = new Framebuffer[cascadesCount];
 
-        for (uint i = 0; i < this.CascadesCount; i++)
+        for (uint i = 0; i < cascadesCount; i++)
         {
-            this.Framebuffers[i] = gd.ResourceFactory.CreateFramebuffer(new FramebufferDescription(
-                new FramebufferAttachmentDescription(this.NativeTexture, i),
-                Array.Empty<FramebufferAttachmentDescription>()
+            this.Framebuffers[i] = factory.CreateFramebuffer(new FramebufferDescription(
+                new FramebufferAttachmentDescription(this.NativeTexture, i), []
             ));
         }
     }
 
     public void Dispose()
     {
-        this.NativeTexture.Dispose();
-        this.NativeSampler.Dispose();
+        this.Disposing?.Invoke(this, EventArgs.Empty);
 
         foreach (Framebuffer fb in this.Framebuffers)
         {
             fb.Dispose();
         }
-    }
 
-    internal void Resize(uint size, uint cascadesCount)
-    {
-        this.CascadesCount = cascadesCount;
-        ((ITexture)this).Resize(size, size);
-    }
-
-    void ITexture.Resize(uint width, uint height)
-    {
-        if (width != height)
-        {
-            ThrowHelper.ThrowArgumentException("Shadow map texture must be square.");
-        }
-
-        this.Size = width;
-        foreach (var framebuffer in this.Framebuffers)
-        {
-            this._renderer.DisposeWhenIdle(framebuffer);
-        }
-        this._renderer.DisposeWhenIdle(this.NativeTexture);
-        var factory = this._renderer.GraphicsDevice.ResourceFactory;
-        this.NativeTexture = factory.CreateTexture(TextureDescription.Texture2D(width, height, 1, this.CascadesCount, PixelFormat.R32_Float, TextureUsage.DepthStencil | TextureUsage.Sampled));
-
-        this.Framebuffers = new Framebuffer[this.CascadesCount];
-
-        for (uint i = 0; i < this.CascadesCount; i++)
-        {
-            this.Framebuffers[i] = factory.CreateFramebuffer(new FramebufferDescription(
-                new FramebufferAttachmentDescription(this.NativeTexture, i), []
-            ));
-        }
-
-        this.Resized?.Invoke(this, EventArgs.Empty);
+        this.ShadowSampler.Dispose();
+        this.NativeTexture.Dispose();
     }
 }

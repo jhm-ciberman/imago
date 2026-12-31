@@ -48,7 +48,7 @@ public class Stage : IInputHandler, IInputStateReader
     }
 
     /// <summary>
-    /// Gets all layers sorted by ZOrder.
+    /// Gets all layers sorted by ZOrder. Layers with the same ZOrder keep the order they were added in.
     /// </summary>
     public IReadOnlyList<ILayer> Layers => this._allLayers;
 
@@ -104,7 +104,8 @@ public class Stage : IInputHandler, IInputStateReader
     /// <param name="layer">The layer to add.</param>
     public void AddLayer(ILayer layer)
     {
-        this._allLayers.Add(layer);
+        int index = this._allLayers.FindLastIndex(other => other.ZOrder <= layer.ZOrder) + 1;
+        this._allLayers.Insert(index, layer);
         layer.Mount(this);
         this.NotifyItemMounted(layer);
         this.RebuildLayerList();
@@ -203,8 +204,6 @@ public class Stage : IInputHandler, IInputStateReader
 
     private void RebuildLayerList()
     {
-        this._allLayers.Sort((a, b) => a.ZOrder.CompareTo(b.ZOrder));
-
         this._mountListeners.Clear();
         this._mainLayers.Clear();
         this._guiLayers.Clear();

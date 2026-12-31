@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Imago.Graphics3D.Rendering;
 using Imago.Graphics3D.SceneGraph.Cameras;
 using Imago.Graphics3D.SceneGraph.Immediate;
@@ -8,7 +7,6 @@ using Imago.Graphics3D.SceneGraph.Nodes;
 using Imago.Graphics3D.SceneGraph.Picking;
 using Imago.Input;
 using Imago.Rendering;
-using Imago.Support.Drawing;
 using Imago.Templates;
 using Imago.Textures;
 using NeoVeldrid;
@@ -18,8 +16,12 @@ namespace Imago.Graphics3D.SceneGraph;
 /// <summary>
 /// Represents a 3D scene containing a scene graph, camera, and environment.
 /// </summary>
+/// <remarks>
+/// A stage can hold many scenes. A scene is drawn on top of the scenes with a lower <see cref="ZOrder"/>, and its
+/// objects are never hidden by theirs. Set <see cref="Camera.ClearColor"/> to hide the scenes below.
+/// </remarks>
 [ContentProperty(nameof(Root))]
-public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IInputStateReader, IDisposable
+public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IInputStateReader, IMountListener, IDisposable
 {
     /// <inheritdoc />
     public int ZOrder { get; init; } = 0;
@@ -36,12 +38,6 @@ public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IInput
     /// Gets or sets a value indicating whether input to this scene is blocked.
     /// </summary>
     public bool IsInputBlocked { get; set; }
-
-    /// <summary>
-    /// Gets or sets the clear color of the scene. If null, the scene will not be cleared
-    /// and the previous frame will be visible.
-    /// </summary>
-    public Color? ClearColor { get; set; } = Color.Black;
 
     private Stage? _stage;
 
@@ -64,14 +60,8 @@ public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IInput
     /// Mounts this scene to the given <see cref="Stage"/>, propagating to all nodes in the scene graph.
     /// </summary>
     /// <param name="stage">The stage to mount to.</param>
-    /// <exception cref="InvalidOperationException">Thrown if the stage already holds another 3D scene layer.</exception>
     public void Mount(Stage stage)
     {
-        if (stage.Layers.Count(layer => layer is Scene3DLayer) > 1)
-        {
-            throw new InvalidOperationException("A stage can only hold one Scene3DLayer.");
-        }
-
         this._stage = stage;
         this._root?.Mount(this);
         stage.NotifyItemMounted(this);
@@ -138,7 +128,7 @@ public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IInput
     /// <summary>
     /// Gets the picking manager for object selection in this scene.
     /// </summary>
-    public PickingManager Picking { get; } = PickingManager.Instance;
+    public PickingManager Picking { get; } = new PickingManager();
 
     private readonly List<Node3D> _transformDirtyList = new();
     private readonly List<Renderable> _renderables = new();
@@ -315,8 +305,8 @@ public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IInput
 
         if (this._stage != null)
         {
-            renderer.ApplyPickingResult(this.Picking);
-            this.Picking.Update(this.Camera, this._stage.IsCursorOverGui() || this.IsInputBlocked);
+            bool isCursorBlocked = !this.IsVisible || this.IsInputBlocked || this._stage.IsCursorOverGui();
+            this.Picking.Update(this.Camera, renderer.PickIdUnderCursor, isCursorBlocked);
         }
 
         this.Gizmos.Update(deltaTime);
@@ -393,6 +383,24 @@ public class Scene3DLayer : IRenderLayer, IOffscreenLayer, IInputHandler, IInput
         foreach (var skeleton in this._skeletons)
         {
             skeleton.Update();
+        }
+    }
+
+    /// <inheritdoc />
+    public void NotifyItemMounted(IMountable item)
+    {
+        if (item is IPickingListener listener)
+        {
+            this.Picking.AddListener(listener);
+        }
+    }
+
+    /// <inheritdoc />
+    public void NotifyItemUnmounted(IMountable item)
+    {
+        if (item is IPickingListener listener)
+        {
+            this.Picking.RemoveListener(listener);
         }
     }
 

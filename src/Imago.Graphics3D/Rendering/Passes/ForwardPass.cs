@@ -61,7 +61,7 @@ internal class ForwardPass : IDisposable, IPipelineProvider
     private readonly DeviceBuffer _camera3DInfoBuffer;
     private readonly DeviceBuffer _globalDataBuffer;
     private readonly ResourceLayout _resourceLayout;
-    private ResourceSet _resourceSet;
+    private readonly Dictionary<ShadowMapTexture, ResourceSet> _resourceSets = new();
     private readonly RenderBatcher _renderBatcher;
     private readonly ShadowPass _shadowPass;
 
@@ -85,28 +85,33 @@ internal class ForwardPass : IDisposable, IPipelineProvider
         this._lightInfoBuffer = factory.CreateBuffer(new BufferDescription((uint)Marshal.SizeOf<LightInfo>(), BufferUsage.UniformBuffer | BufferUsage.Dynamic));
         this._globalDataBuffer = factory.CreateBuffer(new BufferDescription((uint)Marshal.SizeOf<GlobalData>(), BufferUsage.UniformBuffer | BufferUsage.Dynamic));
 
-        this._resourceSet = this.CreatePassResourceSet();
-
         this._renderBatcher = new RenderBatcher(this._gd, RenderBatchPassType.Forward, forward3DRenderer.Metrics.DrawCallCount);
-
-        this._shadowPass.ShadowmapTexture.Resized += this.Shadowmap_Resized;
     }
 
-    private void Shadowmap_Resized(object? sender, EventArgs e)
+    private ResourceSet GetResourceSet(ShadowMapTexture shadowMapTexture)
     {
-        this._renderer.DisposeWhenIdle(this._resourceSet);
-        this._resourceSet = this.CreatePassResourceSet();
+        if (!this._resourceSets.TryGetValue(shadowMapTexture, out var resourceSet))
+        {
+            resourceSet = this._gd.ResourceFactory.CreateResourceSet(new ResourceSetDescription(this._resourceLayout,
+                this._camera3DInfoBuffer,
+                this._lightInfoBuffer,
+                shadowMapTexture.NativeTexture,
+                shadowMapTexture.ShadowSampler,
+                this._globalDataBuffer
+            ));
+            this._resourceSets.Add(shadowMapTexture, resourceSet);
+            shadowMapTexture.Disposing += this.ShadowMapTexture_Disposing;
+        }
+
+        return resourceSet;
     }
 
-    private ResourceSet CreatePassResourceSet()
+    private void ShadowMapTexture_Disposing(object? sender, EventArgs e)
     {
-        return this._gd.ResourceFactory.CreateResourceSet(new ResourceSetDescription(this._resourceLayout,
-            this._camera3DInfoBuffer,
-            this._lightInfoBuffer,
-            this._shadowPass.ShadowmapTexture.NativeTexture,
-            this._shadowPass.ShadowmapTexture.ShadowSampler,
-            this._globalDataBuffer
-        ));
+        if (this._resourceSets.Remove((ShadowMapTexture)sender!, out var resourceSet))
+        {
+            resourceSet.Dispose();
+        }
     }
 
     /// <summary>
@@ -165,7 +170,7 @@ internal class ForwardPass : IDisposable, IPipelineProvider
     /// <param name="queue">The render queue to draw.</param>
     public void Draw(CommandList cl, RenderQueue queue)
     {
-        this._renderBatcher.DrawRenderList(cl, this._resourceSet, queue);
+        this._renderBatcher.DrawRenderList(cl, this.GetResourceSet(this._shadowPass.ShadowmapTexture), queue);
     }
 
     private static Vector4 GetShadowCascadeDistances(ShadowMap shadowMap)
@@ -176,7 +181,12 @@ internal class ForwardPass : IDisposable, IPipelineProvider
     public void Dispose()
     {
         this._resourceLayout.Dispose();
-        this._resourceSet.Dispose();
+
+        foreach (var resourceSet in this._resourceSets.Values)
+        {
+            resourceSet.Dispose();
+        }
+
         this._camera3DInfoBuffer.Dispose();
         this._lightInfoBuffer.Dispose();
         this._globalDataBuffer.Dispose();

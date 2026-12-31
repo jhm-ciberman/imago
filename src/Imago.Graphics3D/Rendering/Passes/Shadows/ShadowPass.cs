@@ -29,7 +29,12 @@ internal class ShadowPass : IDisposable, IPipelineProvider
         public float Time { get; set; }
     }
 
-    public ShadowMapTexture ShadowmapTexture { get; private set; }
+    /// <summary>
+    /// Gets the texture that holds the shadows of the last rendered scene.
+    /// </summary>
+    public ShadowMapTexture ShadowmapTexture { get; private set; } = null!;
+
+    private readonly ShadowMapTexturePool _texturePool = new();
 
     private readonly ResourceLayout _resourceLayout;
 
@@ -63,8 +68,6 @@ internal class ShadowPass : IDisposable, IPipelineProvider
             new ResourceLayoutElementDescription("GlobalDataBuffer", ResourceKind.UniformBuffer, ShaderStages.Vertex)
         ));
 
-        this.ShadowmapTexture = new ShadowMapTexture(size: 16, cascadesCount: 1);
-
         this._shadowmapInfoBuffer = factory.CreateBuffer(new BufferDescription((uint)Marshal.SizeOf<ShadowMapDataBuffer>(), BufferUsage.UniformBuffer | BufferUsage.Dynamic));
         this._globalDataBuffer = factory.CreateBuffer(new BufferDescription((uint)Marshal.SizeOf<GlobalData>(), BufferUsage.UniformBuffer | BufferUsage.Dynamic));
 
@@ -92,7 +95,7 @@ internal class ShadowPass : IDisposable, IPipelineProvider
     {
         var shadowMap = mainLight.ShadowMap;
 
-        this.ResizeShadowMapTexture(shadowMap, shadowCasterRenderQueues.Length);
+        this.ShadowmapTexture = this._texturePool.Get(shadowMap.Size, (uint)shadowCasterRenderQueues.Length);
 
         for (int i = 0; i < shadowCasterRenderQueues.Length; i++)
         {
@@ -138,19 +141,22 @@ internal class ShadowPass : IDisposable, IPipelineProvider
         return this._cascades[cascadeIndex].ViewProjectionMatrix * this._scalingMatrix;
     }
 
-    private void ResizeShadowMapTexture(ShadowMap shadowMap, int cascadesCount)
+    /// <summary>
+    /// Disposes the shadow map textures that were not used since the last call.
+    /// </summary>
+    /// <remarks>
+    /// Must be called when the GPU has finished all the submitted work.
+    /// </remarks>
+    public void DisposeUnusedTextures()
     {
-        if (shadowMap.Size != this.ShadowmapTexture.Size || cascadesCount != this.ShadowmapTexture.CascadesCount)
-        {
-            this.ShadowmapTexture.Resize(shadowMap.Size, (uint)cascadesCount);
-        }
+        this._texturePool.DisposeUnused();
     }
 
     public void Dispose()
     {
         this._resourceSet.Dispose();
         this._resourceLayout.Dispose();
-        this.ShadowmapTexture.Dispose();
+        this._texturePool.Dispose();
         this._shadowmapInfoBuffer.Dispose();
         this._globalDataBuffer.Dispose();
         this._renderBatcher.Dispose();
@@ -184,7 +190,7 @@ internal class ShadowPass : IDisposable, IPipelineProvider
                 depthClipEnabled: false, // Shadow pancaking! Love pancakes!
                 scissorTestEnabled: false
             ),
-            Outputs = this.ShadowmapTexture.Framebuffers[0].OutputDescription,
+            Outputs = ShadowMapTexture.OutputDescription,
             ResourceLayouts = this.GetResourceLayouts(shaderVariant),
         });
     }

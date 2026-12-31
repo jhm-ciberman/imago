@@ -10,7 +10,6 @@ using Imago.Graphics3D.Rendering.Internals.Buffers;
 using Imago.Graphics3D.Rendering.Passes;
 using Imago.Graphics3D.Rendering.Passes.Shadows;
 using Imago.Graphics3D.SceneGraph;
-using Imago.Graphics3D.SceneGraph.Picking;
 using Imago.Metrics;
 using Imago.Rendering;
 using Imago.Support.Drawing;
@@ -79,18 +78,14 @@ public class Forward3DRenderer : IDisposable
     }
 
     /// <summary>
-    /// Updates the given picking manager with the object under the cursor, as read from an earlier frame.
-    /// Does nothing if no new result was read since the last call.
+    /// Gets the pick id of the object under the cursor, as read from an earlier frame, or 0 if there is none.
     /// </summary>
-    /// <param name="pickingManager">The picking manager to update.</param>
-    internal void ApplyPickingResult(PickingManager pickingManager)
-    {
-        this._mousePickerPass.ApplyResult(pickingManager);
-    }
+    internal uint PickIdUnderCursor => this._mousePickerPass.PickIdUnderCursor;
 
     private void Renderer_FrameCompleted(object? sender, EventArgs e)
     {
         this._mousePickerPass.ReadStagingResult();
+        this._shadowPass.DisposeUnusedTextures();
     }
 
     /// <summary>
@@ -302,13 +297,12 @@ public class Forward3DRenderer : IDisposable
 
     private void ClearRenderTarget(CommandList cl, Scene3DLayer scene)
     {
-        ColorF? clearColor = scene.Camera?.ClearColor ?? scene.ClearColor;
-        if (clearColor != null)
+        if (scene.Camera?.ClearColor is ColorF color)
         {
-            var col = clearColor.Value;
-            cl.ClearColorTarget(0, new RgbaFloat(col.R, col.G, col.B, col.A));
-            cl.ClearDepthStencil(1f);
+            cl.ClearColorTarget(0, new RgbaFloat(color.R, color.G, color.B, color.A));
         }
+
+        cl.ClearDepthStencil(1f);
     }
 
     /// <summary>

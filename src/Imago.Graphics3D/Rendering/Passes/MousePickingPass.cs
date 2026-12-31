@@ -6,7 +6,6 @@ using Imago.Graphics3D.Materials;
 using Imago.Graphics3D.Meshes;
 using Imago.Graphics3D.Rendering.Internals;
 using Imago.Graphics3D.SceneGraph.Cameras;
-using Imago.Graphics3D.SceneGraph.Picking;
 using Imago.Graphics3D.Utilities;
 using Imago.Input;
 using Imago.Rendering;
@@ -40,6 +39,11 @@ internal class MousePickingPass : IDisposable, IPipelineProvider
         public float Time { get; set; }
     }
 
+    /// <summary>
+    /// Gets the pick id of the last pixel read under the cursor, or 0 if there is no pickable object there.
+    /// </summary>
+    public uint PickIdUnderCursor { get; private set; }
+
     private readonly Renderer _renderer;
     private readonly Forward3DRenderer _forward3DRenderer;
     private readonly GraphicsDevice _gd;
@@ -53,8 +57,6 @@ internal class MousePickingPass : IDisposable, IPipelineProvider
     private readonly PickingTexture _pickingTexture;
     private PixelCopy _recordedCopy;
     private PixelCopy _submittedCopy;
-    private PixelCopy _readCopy;
-    private uint _readObjectId;
 
     public MousePickingPass(Renderer renderer, Forward3DRenderer forward3DRenderer)
     {
@@ -99,7 +101,7 @@ internal class MousePickingPass : IDisposable, IPipelineProvider
     }
 
     /// <summary>
-    /// Render the scene to the picking texture.
+    /// Render the scene to the picking texture, on top of the scenes already rendered in this frame.
     /// Does nothing when the target is not the main render texture.
     /// </summary>
     /// <param name="cl">The command list to use for rendering.</param>
@@ -114,7 +116,14 @@ internal class MousePickingPass : IDisposable, IPipelineProvider
         pickingRenderQueue.Update(frustumForCulling, camera.Position);
 
         cl.SetFramebuffer(this._pickingTexture.Framebuffer);
-        cl.ClearColorTarget(0, RgbaFloat.Black);
+
+        // The scenes of a frame share the texture, and the ids of a scene cover the ids of the scenes below it.
+        bool isFirstScene = this._recordedCopy == PixelCopy.None;
+        if (isFirstScene)
+        {
+            cl.ClearColorTarget(0, RgbaFloat.Black);
+        }
+
         cl.ClearDepthStencil(1f);
 
         CameraDataBuffer cameraInfo = new CameraDataBuffer();
@@ -146,35 +155,17 @@ internal class MousePickingPass : IDisposable, IPipelineProvider
         this._submittedCopy = this._recordedCopy;
         this._recordedCopy = PixelCopy.None;
 
-        if (copy == PixelCopy.CursorInside)
+        // The staging texture still holds the pixel from the last frame the cursor was inside the window. Using it when
+        // the cursor is outside would highlight a stale object.
+        if (copy != PixelCopy.CursorInside)
         {
-            var mappedResource = this._gd.Map<uint>(this._pixelStagingTexture, MapMode.Read);
-            this._readObjectId = mappedResource[0, 0];
-            this._gd.Unmap(this._pixelStagingTexture);
+            this.PickIdUnderCursor = 0;
+            return;
         }
 
-        if (copy != PixelCopy.None)
-        {
-            this._readCopy = copy;
-        }
-    }
-
-    /// <summary>
-    /// Updates the given picking manager with the last pixel read.
-    /// Does nothing if no pixel was read since the last call.
-    /// </summary>
-    /// <param name="pickingManager">The picking manager to update.</param>
-    public void ApplyResult(PickingManager pickingManager)
-    {
-        if (this._readCopy == PixelCopy.None) return;
-
-        // When the cursor was outside the window, nothing is under it. The staging texture still holds the pixel from
-        // the last frame the cursor was inside, and using it would highlight a stale object.
-        pickingManager.HighlightedPickable = this._readCopy == PixelCopy.CursorInside
-            ? pickingManager.GetPickable(this._readObjectId)
-            : null;
-
-        this._readCopy = PixelCopy.None;
+        var mappedResource = this._gd.Map<uint>(this._pixelStagingTexture, MapMode.Read);
+        this.PickIdUnderCursor = mappedResource[0, 0];
+        this._gd.Unmap(this._pixelStagingTexture);
     }
 
     private bool MouseIsInside(Vector2 mousePos)
