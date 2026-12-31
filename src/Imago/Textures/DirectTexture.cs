@@ -1,5 +1,4 @@
 using System;
-using System.Numerics;
 using Imago.Rendering;
 using NeoVeldrid;
 using OneImage;
@@ -15,12 +14,12 @@ public class DirectTexture : ITexture
     /// <summary>
     /// Gets the width of the texture in pixels.
     /// </summary>
-    public uint Width { get; }
+    public uint Width { get; private set; }
 
     /// <summary>
     /// Gets the height of the texture in pixels.
     /// </summary>
-    public uint Height { get; }
+    public uint Height { get; private set; }
 
     /// <summary>
     /// Gets the underlying NeoVeldrid texture resource.
@@ -35,7 +34,9 @@ public class DirectTexture : ITexture
     /// <summary>
     /// Gets the number of mip levels in the texture.
     /// </summary>
-    public uint MipLevels { get; }
+    public uint MipLevels { get; private set; }
+
+    private readonly uint _requestedMipLevels;
 
     private readonly GraphicsDevice _gd;
 
@@ -50,16 +51,15 @@ public class DirectTexture : ITexture
     /// <param name="gd">The graphics device to use for creating the texture.</param>
     /// <param name="width">The width of the texture in pixels.</param>
     /// <param name="height">The height of the texture in pixels.</param>
-    /// <param name="mipLevels">The number of mip levels. If 0, mip levels are calculated automatically.</param>
+    /// <param name="mipLevels">The number of mip levels. If 0, mip levels are calculated automatically. If the texture is too small for this number, it gets fewer levels.</param>
     /// <param name="srgb">Whether to use sRGB color space.</param>
     public DirectTexture(GraphicsDevice gd, uint width, uint height, uint mipLevels = 0, bool srgb = true)
     {
         this._gd = gd;
         this.Width = width;
         this.Height = height;
-        this.MipLevels = mipLevels == 0
-            ? (uint)Math.Max(1, BitOperations.Log2(Math.Min(width, height)))
-            : mipLevels;
+        this._requestedMipLevels = mipLevels;
+        this.MipLevels = Texture.GetValidMipLevels(mipLevels, width, height);
 
         this.NativeTexture = this._gd.ResourceFactory.CreateTexture(TextureDescription.Texture2D(
             this.Width, this.Height, this.MipLevels, 1,
@@ -163,14 +163,22 @@ public class DirectTexture : ITexture
     /// <summary>
     /// Resizes the texture to the specified dimensions.
     /// </summary>
+    /// <remarks>
+    /// This operation discards the current texture content. The number of mip levels can change to fit the new size.
+    /// </remarks>
     /// <param name="width">The new width of the texture.</param>
     /// <param name="height">The new height of the texture.</param>
     public void Resize(uint width, uint height)
     {
+        this.Width = width;
+        this.Height = height;
+        this.MipLevels = Texture.GetValidMipLevels(this._requestedMipLevels, width, height);
+
+        PixelFormat pixelFormat = this.NativeTexture.Format;
         Renderer.Instance.DisposeWhenIdle(this.NativeTexture);
         this.NativeTexture = this._gd.ResourceFactory.CreateTexture(TextureDescription.Texture2D(
-            width, height, this.MipLevels, 1,
-            PixelFormat.R8_G8_B8_A8_UNorm_SRgb,
+            this.Width, this.Height, this.MipLevels, 1,
+            pixelFormat,
             TextureUsage.Sampled | TextureUsage.GenerateMipmaps
         ));
         this.Resized?.Invoke(this, EventArgs.Empty);
