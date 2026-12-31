@@ -162,7 +162,7 @@ public abstract class Scenario : IDisposable
     /// <returns>A task that completes on the next frame.</returns>
     public Task NextFrame()
     {
-        return this._scheduler.WaitFrames(1, DefaultTimeoutSeconds);
+        return this._scheduler.WaitFrames(1);
     }
 
     /// <summary>
@@ -172,7 +172,7 @@ public abstract class Scenario : IDisposable
     /// <returns>A task that completes once the frames have elapsed.</returns>
     public Task Wait(int frames)
     {
-        return this._scheduler.WaitFrames(frames, DefaultTimeoutSeconds);
+        return this._scheduler.WaitFrames(frames);
     }
 
     /// <summary>
@@ -182,7 +182,18 @@ public abstract class Scenario : IDisposable
     /// <returns>A task that completes once the time has elapsed.</returns>
     public Task Wait(double seconds)
     {
-        return this._scheduler.WaitSeconds(seconds, seconds + DefaultTimeoutSeconds);
+        return this._scheduler.WaitSeconds(seconds);
+    }
+
+    /// <summary>
+    /// Waits the given number of seconds of real time. The game keeps running, but the number of frames is
+    /// different on each run.
+    /// </summary>
+    /// <param name="seconds">The number of seconds to wait.</param>
+    /// <returns>A task that completes once the time has passed.</returns>
+    public Task WaitRealTime(double seconds)
+    {
+        return this._scheduler.WaitRealTime(seconds);
     }
 
     /// <summary>
@@ -190,8 +201,12 @@ public abstract class Scenario : IDisposable
     /// </summary>
     /// <param name="condition">The condition to poll once per frame.</param>
     /// <param name="because">A description of what is awaited, shown if the wait times out.</param>
-    /// <param name="timeoutSeconds">The maximum time to wait, in seconds.</param>
+    /// <param name="timeoutSeconds">
+    /// The time to wait before it fails, in seconds of real time. When the game runs slower than 60 frames per
+    /// second, it waits longer.
+    /// </param>
     /// <returns>A task that completes when the condition holds.</returns>
+    /// <exception cref="TimeoutException">Thrown when the condition does not hold in time.</exception>
     public Task WaitUntil(Func<bool> condition, string because, double timeoutSeconds = DefaultTimeoutSeconds)
     {
         return this._scheduler.WaitUntil(condition, because, timeoutSeconds);

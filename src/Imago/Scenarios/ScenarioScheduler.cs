@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading.Tasks;
 
 namespace Imago.Scenarios;
@@ -34,44 +35,59 @@ internal sealed class ScenarioScheduler
     /// </summary>
     /// <param name="condition">Polled once per frame until it returns true.</param>
     /// <param name="description">Label used in the timeout message.</param>
-    /// <param name="timeoutSeconds">How long to wait before the task fails with a <see cref="TimeoutException"/>.</param>
+    /// <param name="timeoutSeconds">
+    /// How long to wait before the task fails with a <see cref="TimeoutException"/>. It fails only when this time
+    /// has passed both in real time and in advanced time.
+    /// </param>
     /// <returns>A task that completes when the condition holds, or faults on timeout.</returns>
     public Task WaitUntil(Func<bool> condition, string description, double timeoutSeconds)
     {
-        var completion = new TaskCompletionSource();
         var wait = new Wait(
             condition: condition,
             description: description,
-            deadlineSeconds: this._elapsedSeconds + timeoutSeconds,
-            timeoutSeconds: timeoutSeconds,
-            completion: completion);
+            startSeconds: this._elapsedSeconds,
+            timeoutSeconds: timeoutSeconds
+        );
 
         this._waits.Add(wait);
-        return completion.Task;
+        return wait.Completion.Task;
     }
 
     /// <summary>
     /// Returns a task that completes after <paramref name="count"/> further frames.
     /// </summary>
     /// <param name="count">The number of frames to wait. Values below one are treated as one.</param>
-    /// <param name="timeoutSeconds">How long to wait before the task fails with a <see cref="TimeoutException"/>.</param>
     /// <returns>A task that completes once the target frame is reached.</returns>
-    public Task WaitFrames(int count, double timeoutSeconds)
+    public Task WaitFrames(int count)
     {
         int target = this._frame + Math.Max(1, count);
-        return this.WaitUntil(() => this._frame >= target, $"{count} frame(s)", timeoutSeconds);
+        return this.WaitUntil(() => this._frame >= target, $"{count} frame(s)", double.PositiveInfinity);
     }
 
     /// <summary>
     /// Returns a task that completes after <paramref name="seconds"/> further seconds of advanced time.
     /// </summary>
     /// <param name="seconds">The number of seconds to wait. Negative values are treated as zero.</param>
-    /// <param name="timeoutSeconds">How long to wait before the task fails with a <see cref="TimeoutException"/>.</param>
     /// <returns>A task that completes once the target time is reached.</returns>
-    public Task WaitSeconds(double seconds, double timeoutSeconds)
+    public Task WaitSeconds(double seconds)
     {
         double target = this._elapsedSeconds + Math.Max(0.0, seconds);
-        return this.WaitUntil(() => this._elapsedSeconds >= target, $"{seconds:0.##}s", timeoutSeconds);
+        return this.WaitUntil(() => this._elapsedSeconds >= target, $"{seconds:0.##}s", double.PositiveInfinity);
+    }
+
+    /// <summary>
+    /// Returns a task that completes on the first frame after <paramref name="seconds"/> further seconds of real time.
+    /// </summary>
+    /// <param name="seconds">The number of seconds to wait. Negative values are treated as zero.</param>
+    /// <returns>A task that completes once the real time has passed.</returns>
+    public Task WaitRealTime(double seconds)
+    {
+        long start = Stopwatch.GetTimestamp();
+        return this.WaitUntil(
+            () => Stopwatch.GetElapsedTime(start).TotalSeconds >= seconds,
+            $"{seconds:0.##}s of real time",
+            double.PositiveInfinity
+        );
     }
 
     /// <summary>
@@ -97,7 +113,7 @@ internal sealed class ScenarioScheduler
                 this._waits.Remove(wait);
                 wait.Completion.SetResult();
             }
-            else if (this._elapsedSeconds >= wait.DeadlineSeconds)
+            else if (wait.HasTimedOut(this._elapsedSeconds))
             {
                 this._waits.Remove(wait);
                 wait.Completion.SetException(new TimeoutException(
@@ -108,28 +124,31 @@ internal sealed class ScenarioScheduler
 
     private sealed class Wait
     {
-        public Wait(
-            Func<bool> condition,
-            string description,
-            double deadlineSeconds,
-            double timeoutSeconds,
-            TaskCompletionSource completion)
+        private readonly double _startSeconds;
+        private readonly long _startTimestamp = Stopwatch.GetTimestamp();
+
+        public Wait(Func<bool> condition, string description, double startSeconds, double timeoutSeconds)
         {
             this.Condition = condition;
             this.Description = description;
-            this.DeadlineSeconds = deadlineSeconds;
+            this._startSeconds = startSeconds;
             this.TimeoutSeconds = timeoutSeconds;
-            this.Completion = completion;
         }
 
         public Func<bool> Condition { get; }
 
         public string Description { get; }
 
-        public double DeadlineSeconds { get; }
-
         public double TimeoutSeconds { get; }
 
-        public TaskCompletionSource Completion { get; }
+        public TaskCompletionSource Completion { get; } = new();
+
+        public bool HasTimedOut(double elapsedSeconds)
+        {
+            // Background work needs real time, and fast frames can use up the advanced time first. Animations need
+            // frames, and slow frames can use up the real time first.
+            return elapsedSeconds - this._startSeconds >= this.TimeoutSeconds
+                && Stopwatch.GetElapsedTime(this._startTimestamp).TotalSeconds >= this.TimeoutSeconds;
+        }
     }
 }
