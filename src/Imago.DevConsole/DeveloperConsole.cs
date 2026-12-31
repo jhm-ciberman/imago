@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Imago.Support;
 
 namespace Imago.DevConsole;
 
@@ -36,6 +38,8 @@ public readonly record struct ConsoleLine(string Text, ConsoleLineKind Kind = Co
 /// </summary>
 public class DeveloperConsole
 {
+    private const int MaxListedValues = 8;
+
     private readonly List<ConsoleLine> _lines = [];
     private readonly List<string> _history = [];
     private readonly CommandRegistry _registry = new();
@@ -142,7 +146,7 @@ public class DeveloperConsole
 
     private void RegisterBuiltInCommands()
     {
-        this._registry.Register<HelpCommand>();
+        this._registry.Register(new HelpCommand(this._registry));
 
         this._registry.Register("clear")
             .WithDescription("Clears the console output")
@@ -171,7 +175,7 @@ public class DeveloperConsole
 
     private void ExecuteCommand(string input)
     {
-        var tokens = this.Tokenize(input);
+        var tokens = CommandTokenizer.Tokenize(input).Select(token => token.Text).ToArray();
 
         if (tokens.Length == 0)
         {
@@ -181,7 +185,7 @@ public class DeveloperConsole
         if (!this._registry.TryFindCommand(tokens, out var command, out var argumentTokens))
         {
             this._lines.Add(new ConsoleLine(
-                $"Unknown command: {tokens[0]}. Type 'help' for available commands.",
+                $"Unknown command: {tokens[0]}. {this.GetCommandHint(tokens[0])}",
                 ConsoleLineKind.Error
             ));
             return;
@@ -199,44 +203,14 @@ public class DeveloperConsole
         {
             command!.Handle(context);
         }
+        catch (CommandException ex)
+        {
+            this._lines.Add(new ConsoleLine(ex.Message, ConsoleLineKind.Error));
+        }
         catch (Exception ex)
         {
             this._lines.Add(new ConsoleLine($"Error: {ex.Message}", ConsoleLineKind.Error));
         }
-    }
-
-    private string[] Tokenize(string input)
-    {
-        var tokens = new List<string>();
-        var current = string.Empty;
-        var inQuotes = false;
-
-        foreach (var c in input)
-        {
-            if (c == '"')
-            {
-                inQuotes = !inQuotes;
-            }
-            else if (c == ' ' && !inQuotes)
-            {
-                if (current.Length > 0)
-                {
-                    tokens.Add(current);
-                    current = string.Empty;
-                }
-            }
-            else
-            {
-                current += c;
-            }
-        }
-
-        if (current.Length > 0)
-        {
-            tokens.Add(current);
-        }
-
-        return [.. tokens];
     }
 
     private Dictionary<string, string>? ParseArguments(ConsoleCommand command, string[] tokens)
@@ -250,7 +224,16 @@ public class DeveloperConsole
 
             if (i < tokens.Length)
             {
-                arguments[argDef.Name] = tokens[i];
+                if (!argDef.TryResolve(tokens[i], out var value))
+                {
+                    this._lines.Add(new ConsoleLine(
+                        $"Unknown {argDef.Name}: '{tokens[i]}'. {GetValueHint(argDef, tokens[i])}",
+                        ConsoleLineKind.Error
+                    ));
+                    return null;
+                }
+
+                arguments[argDef.Name] = value;
             }
             else if (argDef.IsRequired)
             {
@@ -271,5 +254,25 @@ public class DeveloperConsole
         }
 
         return arguments;
+    }
+
+    private string GetCommandHint(string name)
+    {
+        var similar = this._registry.FindSimilarCommands(name);
+        return similar.Count > 0
+            ? $"Did you mean: {string.Join(", ", similar)}?"
+            : "Type 'help' for available commands.";
+    }
+
+    private static string GetValueHint(CommandArgument argument, string text)
+    {
+        var names = argument.GetValues().Select(value => value.Name).ToList();
+        if (names.Count == 0) return "There are no values to choose from.";
+        if (names.Count <= MaxListedValues) return $"Valid values: {string.Join(", ", names)}.";
+
+        var similar = text.FindSimilar(names);
+        return similar.Count > 0
+            ? $"Did you mean: {string.Join(", ", similar)}?"
+            : $"Valid values: {string.Join(", ", names.Take(MaxListedValues))}, ...";
     }
 }

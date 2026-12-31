@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Imago.Support;
 
 namespace Imago.DevConsole;
 
@@ -114,6 +115,26 @@ public class CommandRegistry
 
             return true;
         });
+    }
+
+    /// <summary>
+    /// Gets all commands that have the given text in any part of their full name.
+    /// </summary>
+    /// <param name="text">The text to search for.</param>
+    /// <returns>The commands that contain the text.</returns>
+    public IEnumerable<ConsoleCommand> GetCommandsContaining(string text)
+    {
+        return this._commands.Where(cmd => cmd.FullName.Contains(text, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Finds the commands with a name close to the given text, for example when it has a typo. Hidden commands are not included.
+    /// </summary>
+    /// <param name="name">The name that the user typed.</param>
+    /// <returns>The full names of the commands, with the closest one first.</returns>
+    public IReadOnlyList<string> FindSimilarCommands(string name)
+    {
+        return name.FindSimilar(this._commands.Where(cmd => !cmd.IsHidden).Select(cmd => cmd.FullName));
     }
 
     /// <summary>

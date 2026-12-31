@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -153,6 +155,51 @@ public static partial class StringExtensions
         }
 
         return distance[currentRow, m];
+    }
+
+    /// <summary>
+    /// Finds the texts that look most like this one, for example to suggest the correct name after a typo.
+    /// Upper and lower case are the same.
+    /// </summary>
+    /// <param name="value">The text to compare.</param>
+    /// <param name="candidates">The texts to choose from.</param>
+    /// <param name="maxCount">The maximum number of texts to return.</param>
+    /// <returns>The similar texts, with the closest one first. Empty if nothing is close enough.</returns>
+    public static List<string> FindSimilar(this string value, IEnumerable<string> candidates, int maxCount = 3)
+    {
+        if (value.Length == 0) return [];
+
+        int maxDistance = int.Min(1 + value.Length / 4, value.Length - 1);
+        var matches = candidates
+            .Select(candidate => (Text: candidate, Distance: GetDistanceToStart(value, candidate)))
+            .Where(match => match.Distance <= maxDistance)
+            .OrderBy(match => match.Distance)
+            .ThenBy(match => int.Abs(match.Text.Length - value.Length))
+            .Take(maxCount)
+            .ToList();
+
+        return matches
+            .Where(match => match.Distance <= matches[0].Distance + 1)
+            .Select(match => match.Text)
+            .ToList();
+    }
+
+    private static int GetDistanceToStart(string value, string candidate)
+    {
+        if (candidate.Contains(value, StringComparison.OrdinalIgnoreCase)) return 0;
+
+        value = value.ToLowerInvariant();
+        candidate = candidate.ToLowerInvariant();
+
+        int distance = value.LevenshteinDistance(candidate);
+
+        // "carot" must be close to "carrot_seeds" too: compare with the start of a longer candidate.
+        for (int length = value.Length; length <= value.Length + 1 && length < candidate.Length; length++)
+        {
+            distance = int.Min(distance, value.LevenshteinDistance(candidate[..length]));
+        }
+
+        return distance;
     }
 
     /// <summary>
