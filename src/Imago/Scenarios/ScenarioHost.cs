@@ -110,7 +110,8 @@ internal sealed class ScenarioHost
             app.Run();
         })
         {
-            IsBackground = true,
+            // The process must wait until this thread closes the graphics device. If not, the driver can crash.
+            IsBackground = false,
             Name = "game-loop",
         };
 
