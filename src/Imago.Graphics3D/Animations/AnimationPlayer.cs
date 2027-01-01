@@ -94,7 +94,8 @@ public class AnimationPlayer
     /// </summary>
     /// <remarks>
     /// The named bone's translation is withheld from the hierarchy and reported as <see cref="RootMotion"/> for the
-    /// caller to place the animated subject with. Its rotation and scale still pose the hierarchy as usual.
+    /// caller to place the animated subject with. Its rotation and scale pose the hierarchy, but a crossfade does
+    /// not mix them. They change at once to the values of the new clip.
     /// </remarks>
     public string? RootBoneName { get; set; } = null;
 
@@ -250,6 +251,11 @@ public class AnimationPlayer
                 : 1f;
 
             Pose.Lerp(this._outgoingPose, this._currentPose, t, this._finalPose);
+
+            if (this.RootBoneName != null && this._currentPose.TryGet(this.RootBoneName, out BoneTransform root))
+            {
+                this._finalPose.Set(this.RootBoneName, root);
+            }
 
             if (t >= 1f)
             {
