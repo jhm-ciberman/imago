@@ -220,7 +220,7 @@ Imago mixes the sounds in C#, so a long garbage collection can cut the sound for
 new AudioModule().WithLatency(100)
 ```
 
-The `Sound gaps` line of the metrics overlay shows how many cuts there were.
+The `Sound gaps` line of the metrics overlay shows how often the sound is cut.
 
 
 ## Scenarios
