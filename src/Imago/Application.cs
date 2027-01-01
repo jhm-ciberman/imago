@@ -90,6 +90,11 @@ public class Application : IDisposable
     public AssetManager Assets { get; }
 
     /// <summary>
+    /// Gets a value indicating whether the window was created hidden.
+    /// </summary>
+    public bool IsHeadless { get; }
+
+    /// <summary>
     /// Gets the services of the application and its modules.
     /// </summary>
     public IServiceProvider Services => this._services;
@@ -120,6 +125,7 @@ public class Application : IDisposable
 
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
 
+        this.IsHeadless = builder.IsHeadless;
         this._guiSizeMode = builder.GuiSizeMode;
 
         this.Metrics = new FrameMetrics();

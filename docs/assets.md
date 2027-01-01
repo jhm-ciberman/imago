@@ -66,6 +66,7 @@ Each module adds the types it can load. Images and textures work in every applic
 | `MeshData` | glTF models | `GltfModule` |
 | `GltfFile` | glTF files | `GltfModule` |
 | `ObjFile` | OBJ files | `WavefrontModule` |
+| `Sound` | OGG, WAV, MP3, FLAC and Opus files | `AudioModule` |
 
 `Image` has the pixels in memory, and `Texture` is on the GPU. In the same way, `NodeData` and `MeshData` are in memory, and `ModelPrefab` and `Mesh` are on the GPU.
 
@@ -101,6 +102,8 @@ Options go after `?`, and `&` separates them:
 | `scale=2,2,2` | `ModelPrefab` | Changes the size of the model |
 | `origin=0,0,1` | `ModelPrefab` | Moves the model, so this point becomes its origin. With `scale`, it is the point of the scaled model. |
 | `scene=Forest` | glTF models and meshes | Picks a scene of the file |
+| `stream=true` | `Sound` | Reads the sound from disk while it plays. Use it for music. |
+| `mono=true` | `Sound` | Mixes all the channels of the sound into one. Use it for stereo files that play at a position in the world. |
 
 The same file with other options is another asset. For example, `fox.png` and `fox.png?srgb=false` are two textures.
 

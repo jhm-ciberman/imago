@@ -20,6 +20,7 @@ I built Imago for my game Medieval Life over several years. I'm extracting it so
 - **Asset manager** with caching, background loading, and custom loaders. See [Assets](docs/assets.md).
 - **Asset formats**: glTF 2.0 and Wavefront OBJ with skeletal animation, PNG and JPG textures with runtime atlasing, TTF and OTF fonts.
 - **Input**: keyboard and mouse with event and polling APIs. Events route front-to-back through the UI so modal dialogs block input from the scene behind them.
+- **Audio**: music and sounds with a position in the world, groups with volume and pause, echo and other effects. OGG, WAV, MP3, FLAC and Opus files. See [Audio](docs/audio.md).
 - **In-game developer console** with commands, autocomplete, and history. Attribute-based command registration. One line to add it to your game.
 - **Scripted screenshots** with scenarios: drive the game from a script, headless, with real mouse and keyboard input, and save what it shows.
 - **Live scenarios**: keep the game open and send it C# commands over HTTP, one at a time.
@@ -42,6 +43,7 @@ Projects:
 - **Imago**: the framework core. Application, modules, rendering, layers, sprites, textures, input, scenarios.
 - **Imago.Graphics3D**: 3D rendering. Scenes, nodes, cameras, meshes, materials, animations, shadows, picking.
 - **Imago.Support**: foundational types shared with consumers. Math primitives (`Vector2Int`, `Rect`, etc.), collections, colors, tweening, extensions.
+- **Imago.Audio**: sounds and music. Groups, positions in the world, pause, and effects.
 - **Imago.Gltf**: loads glTF 2.0 models, scenes, skins, and animations. Saves models and skins.
 - **Imago.Wavefront**: loads and saves Wavefront OBJ models.
 - **Imago.Gui**: the retained-mode UI. Controls, layout, text, tooltips, and the mouse cursor.
@@ -72,6 +74,7 @@ It also stands on other people's work:
 - [Veldrid](https://github.com/mellinoe/veldrid) by Eric Mellino, the cross-platform graphics library that shaped how I think about rendering in .NET.
 - [FontStashSharp](https://github.com/FontStashSharp/FontStashSharp) for font rendering and text layout.
 - [OneImage](https://github.com/recursive-ai-oss/oneimage-csharp) for loading and saving images.
+- [OneAudio](https://github.com/recursive-ai-oss/oneaudio-csharp) for reading, mixing and playing sounds.
 - [glTF2Loader](https://github.com/KhronosGroup/glTF-CSharp-Loader) for glTF parsing.
 
 ## License
